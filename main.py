@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 import random
+from enum import Enum
 
 #kingdom cards:
 
@@ -28,25 +29,36 @@ import random
 
 # curse -1vp cost 0
 
+class CardType(Enum):
+    ACTION: 0
+    TREASURE: 1
+    VICTORY: 2
+    CURSE: 3
+    ATTACK: 4
+    REACTION: 5
 
-class Player:
-    state: PlayerState
-    controller: Controller
+
+class Card:
+    vp : int
+    name: str
+    cost: int
+    coins: int
+    types: list[CardType]
+    def play(game: Game, me: Player) -> None:
+        pass
 
 
 class PlayerState:
-    total_vp: int
-    deck: list
     hand: list
     draw_pile: list
     discard_pile: list
+    play_area: list
 
 
 
 class Controller(ABC):
     # not yet sure how decisions will be passed to this and the chosen decision 
     # returned or does it resolve the effect here? unsure
-    
     pass
 
 class HumanController(Controller):
@@ -55,17 +67,29 @@ class HumanController(Controller):
 class AIController(Controller):
     pass
 
+class Player:
+    state: PlayerState
+    controller: Controller
+
 class Game():
     #needs to be able to be instantiated with 2 preconfigured players 
     # to be able to easily create unit test for stuff like moat vs witch
     def __init__(self, seed: int, players: list[Player]):
         # each game has a different seed
-        random.seed(seed)
-        # mix the order of players to determine who starts and subsequent turn order
-        random.shuffle(players) 
+        rng = random.Random(seed)
         
         self.seed: int  = seed 
         self.players: list[Player] = players
+        self.turn : int = 0
+
+    def draw(player: Player) -> None:
+        pass
+
+    def discard(player: Player, card: Card) -> None:
+        pass
+
+
+
 
         
         
