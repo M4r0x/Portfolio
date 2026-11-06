@@ -29,6 +29,23 @@
 ## Außerhalb des Umfangs
 Erweiterungen, weitere Kartensätze, Spiele gegen Menschen, neuronale Netze/RL, GUI, Kartentexte oder Grafiken des Originalspiels.
 
+## Design decisions (single source of truth)
+Major decisions that are visible in the code. The reasoning and history are in `notes/log/`.
+
+**Keeping this list (Claude):** when I make a major decision and the code reflects it, add it here in the same response, one line each. Update or remove an entry when the decision or the code changes. Be picky: only add what shapes several parts of the code. Open questions, leanings and small details stay in the log.
+
+- **Player = state + controller:** `Player` pairs `PlayerState` (data) with a `Controller` (decisions), so strategies can be swapped without touching game state.
+- **Strategies as `Controller` subclasses:** `AIController` and `HumanController`; the latter is a CLI for live debugging only, not a feature for games against humans.
+- **Piles are the only card state:** `PlayerState` holds hand, draw pile, discard pile and play area. Total deck and VP are calculated, never stored, so they can't get out of sync.
+- **Piles are private:** only engine methods edit the pile lists, so each rule lives in one place.
+- **Constructors take state as given:** `PlayerState` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
+- **One RNG per game:** `Game` owns a `random.Random(seed)` instead of using the global `random`, for reproducible games.
+- **Supply as counters:** a `MonoPile` stores one card plus a count, and taking a card goes through its `buy()`.
+- **Implicit phases*:** `play_turn` calls the action, buy and cleanup phases in order, with no phase variable.
+- **Fixed player order*:** the list never changes during a game, and the turn counter modulo the list length gives the current player, so who started stays known for the tie-break.
+
+\* From the `override:` skeleton, not explicitly confirmed by me yet.
+
 ## Deine Rolle: Tutor, nicht Entwickler
 - Schreibe keinen Projektcode und keine Tests, außer ich schreibe explizit "zeig Lösung".
 - Fragen: Konzept erklären + Verweis auf Python-Doku; Snippets max. 5 Zeilen, nur zu Sprachfeatures, nie zur konkreten Projektlösung.
