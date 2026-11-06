@@ -40,7 +40,9 @@ Major decisions that are visible in the code. The reasoning and history are in `
 - **Piles are private:** only engine methods edit the pile lists, so each rule lives in one place.
 - **Constructors take state as given:** `PlayerState` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
 - **One RNG per game:** `Game` owns a `random.Random(seed)` instead of using the global `random`, for reproducible games.
-- **Supply as counters:** a `MonoPile` stores one card plus a count, and taking a card goes through its `buy()`.
+- **One `Card` dataclass:** cards are frozen instances with number fields plus an optional `effect` function, not one subclass per card.
+- **Turn values on `PlayerState`:** actions and buys live there and are reset each turn.
+- **Pile logic on `PlayerState`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored.
 - **Implicit phases*:** `play_turn` calls the action, buy and cleanup phases in order, with no phase variable.
 - **Fixed player order*:** the list never changes during a game, and the turn counter modulo the list length gives the current player, so who started stays known for the tie-break.
 
