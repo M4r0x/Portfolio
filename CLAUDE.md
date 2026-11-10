@@ -36,7 +36,7 @@ Major decisions that are visible in the code. The reasoning and history are in `
 
 - **Player = state + controller:** `Player` pairs `player_state` (data) with a `Controller` (decisions), so strategies can be swapped without touching game state.
 - **Strategies as `Controller` subclasses:** `AIController` and `HumanController`; the latter is a CLI for live debugging only, not a feature for games against humans.
-- **Piles are the only card state:** `player_state` holds hand, draw pile, discard pile and play area. Total deck and VP are calculated, never stored, so they can't get out of sync.
+- **Piles are the only card state:** `player_state` holds hand, draw pile, discard pile and play area. Total deck and victory_points are calculated, never stored, so they can't get out of sync.
 - **Piles are private:** only engine methods edit the pile lists, so each rule lives in one place.
 - **Constructors take state as given:** `player_state` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
 - **One RNG per game:** `Game` owns a `random.Random(seed)` instead of using the global `random`, for reproducible games.

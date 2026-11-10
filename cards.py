@@ -4,18 +4,19 @@ from typing import TYPE_CHECKING
 
 from attrs import field, frozen
 
+from players import PlayerState
+
 if (
     TYPE_CHECKING
 ):  # only imported for the type checker, so no circular import at runtime
     from main import Game
-    from players import player_state
 
 
 class CardNotFound(RuntimeError):
     """Raised when a card is attempted to be accessed that wasn't found"""
 
 
-type Effect = Callable[[Game, player_state], None]
+type Effect = Callable[[Game, PlayerState], None]
 
 
 class CardType(Enum):
@@ -31,7 +32,7 @@ class CardType(Enum):
 class Card:
     name: str
     types: frozenset[CardType] = field(converter=frozenset)
-    vp: int = 0
+    victory_points: int = 0
     cost: int = 0
     coins: int = 0
     draw: int = 0
@@ -41,36 +42,36 @@ class Card:
 
 # TODO: refactor these functions with Game class to accomodate gain
 
-def council_room(game: Game, my_state: player_state) -> None:
+def council_room(game: Game, my_state: PlayerState) -> None:
     for player in game.players:
         if player.state is not my_state:
             player.state.draw(amount=1, rng=game.rng)
 
 
-def witch(game: Game, my_state: player_state) -> None:
+def witch(game: Game, my_state: PlayerState) -> None:
     for player in game.players:
         if player.state is not my_state and MOAT not in player.state.hand:
-            game.resolve_card_gain(player_state=player.state, card=CURSE)
+            game.gain_card(player_state=player.state, card=CURSE)
 
 
 # treasure cards
 
 COPPER = Card(
-    vp=0, name="Copper", cost=0, coins=1, types=[CardType.TREASURE]
+    victory_points=0, name="Copper", cost=0, coins=1, types=[CardType.TREASURE]
 )
 SILVER = Card(
-    vp=0, name="Silver", cost=3, coins=2, types=[CardType.TREASURE]
+    victory_points=0, name="Silver", cost=3, coins=2, types=[CardType.TREASURE]
 )
-GOLD = Card(vp=0, name="Gold", cost=6, coins=3, types=[CardType.TREASURE])
+GOLD = Card(victory_points=0, name="Gold", cost=6, coins=3, types=[CardType.TREASURE])
 
-# VP cards
+# victory_points cards
 
-ESTATE = Card(vp=1, name="Estate", cost=2, coins=0, types=[CardType.VICTORY])
-DUCHY = Card(vp=3, name="DUCHY", cost=5, coins=0, types=[CardType.VICTORY])
+ESTATE = Card(victory_points=1, name="Estate", cost=2, coins=0, types=[CardType.VICTORY])
+DUCHY = Card(victory_points=3, name="DUCHY", cost=5, coins=0, types=[CardType.VICTORY])
 PROVINCE = Card(
-    vp=6, name="Province", cost=8, coins=0, types=[CardType.VICTORY]
+    victory_points=6, name="Province", cost=8, coins=0, types=[CardType.VICTORY]
 )
-CURSE = Card(vp=-1, name="Curse", cost=0, coins=0, types=[CardType.CURSE])
+CURSE = Card(victory_points=-1, name="Curse", cost=0, coins=0, types=[CardType.CURSE])
 
 
 # kingdom cards

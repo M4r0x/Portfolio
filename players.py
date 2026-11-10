@@ -8,7 +8,7 @@ from controllers import Controller
 
 
 @define(eq=False)
-class player_state:
+class PlayerState:
     _hand : list[Card] = field(factory=list, converter=list)
     _draw_pile : list[Card] = field(factory=list, converter=list)
     _discard_pile : list[Card] = field(factory=lambda: list(DEFAULT_DECK), converter=list)
@@ -78,16 +78,16 @@ class player_state:
 
     @property
     def victory_points(self) -> int:
-        vp = 0
+        victory_points = 0
         gardens: int = 0
         for card in self.deck:
             if card is GARDENS:
                 gardens += 1
             else:
-                vp += card.vp
-        # gardens are worth 1 vp for each 10 cards (rounded down)
-        vp += gardens * (len(self.deck) // 10)
-        return vp
+                victory_points += card.victory_points
+        # gardens are worth 1 victory_points for each 10 cards (rounded down)
+        victory_points += gardens * (len(self.deck) // 10)
+        return victory_points
 
     def pay(self, cost: int) -> None:
         if self._buys <= 0 or self._coins < cost:
@@ -123,11 +123,11 @@ class player_state:
 
 
 class Player:
-    _state: player_state
+    _state: PlayerState
     _controller: Controller
     
-    def __init__(self, controller: Controller, state: player_state | None = None):
-        self._state = state if state is not None else player_state()
+    def __init__(self, controller: Controller, state: PlayerState | None = None):
+        self._state = state if state is not None else PlayerState()
         self._controller = controller
         
     @property

@@ -37,7 +37,7 @@ class Game:
     def rng(self):
         return self._rng
 
-    def play_game(self) -> list[Player]:
+    def run(self) -> list[Player]:
         # runs one full game and returns the winner(s), two players on a shared win
         # tests can skip this and call a single phase with prepared players
         for player in self.players:
@@ -91,7 +91,7 @@ class Game:
         return empty_piles >= 3
 
     def determine_winners(self) -> list[Player]:
-        # calculate each player's VP from all their cards, most VP wins
+        # calculate each player's victory_points from all their cards, most victory_points wins
         # tie: the player with fewer turns wins, equal turns means a shared win
         winners = []
         for player in self.players:
@@ -110,19 +110,19 @@ class Game:
                 winners.append(player)
         return winners
 
-    def resolve_card_play(self, player_state: player_state, card: Card) -> None:
+    def play_card(self, player_state: player_state, card: Card) -> None:
         player_state.play_card(card=card, rng=self.rng)
         if card.effect is not None:
             card.effect(self, player_state)
 
-    def resolve_card_gain(self, player_state: player_state, card: Card) -> None:
+    def gain_card(self, player_state: player_state, card: Card) -> None:
         if self._pile_count(Card) <= 0:
             return False
         player_state.gain(card)
         self._supply[card] -= 1
         return True
         
-    def resolve_card_buy(self, player_state: player_state, card: Card) -> None:
+    def buy_card(self, player_state: player_state, card: Card) -> None:
         if self._pile_count(card) <= 0:
             raise PileEmpty(f"{player_state!r} tried buying {card.name} from empty pile - supply count: {self._supply[card]}")
         player_state.pay(card.cost)
