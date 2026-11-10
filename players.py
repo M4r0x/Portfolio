@@ -8,7 +8,7 @@ from controllers import Controller
 
 
 @define(eq=False)
-class PlayerState:
+class player_state:
     _hand : list[Card] = field(factory=list, converter=list)
     _draw_pile : list[Card] = field(factory=list, converter=list)
     _discard_pile : list[Card] = field(factory=lambda: list(DEFAULT_DECK), converter=list)
@@ -44,11 +44,6 @@ class PlayerState:
             silver_played = self.play_area.count(SILVER)
             if silver_played == 1:
                 self._coins += merchants_played
-
-    def buy_card(self, card: Card) -> None:
-        self._buys -= 1
-        self._coins -= card.cost
-        self.gain(card)
     
     @property
     def play_area(self) -> list[Card]:
@@ -94,6 +89,13 @@ class PlayerState:
         vp += gardens * (len(self.deck) // 10)
         return vp
 
+    def pay(self, cost: int) -> None:
+        if self._buys <= 0 or self._coins < cost:
+            raise ValueError(f"cannot pay {cost}: buys={self._buys}, coins={self._coins}")
+        self._buys -= 1
+        self._coins -= cost
+        
+    
     def draw(self, amount: int, rng: random.Random) -> None:
         for _ in range(amount):
             if len(self._draw_pile) <= 0:
@@ -121,11 +123,11 @@ class PlayerState:
 
 
 class Player:
-    _state: PlayerState
+    _state: player_state
     _controller: Controller
     
-    def __init__(self, controller: Controller, state: PlayerState | None = None):
-        self._state = state if state is not None else PlayerState()
+    def __init__(self, controller: Controller, state: player_state | None = None):
+        self._state = state if state is not None else player_state()
         self._controller = controller
         
     @property

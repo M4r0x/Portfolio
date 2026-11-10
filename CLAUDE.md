@@ -34,16 +34,16 @@ Major decisions that are visible in the code. The reasoning and history are in `
 
 **Keeping this list (Claude):** when I make a major decision and the code reflects it, add it here in the same response, one line each. Update or remove an entry when the decision or the code changes. Be picky: only add what shapes several parts of the code. Open questions, leanings and small details stay in the log.
 
-- **Player = state + controller:** `Player` pairs `PlayerState` (data) with a `Controller` (decisions), so strategies can be swapped without touching game state.
+- **Player = state + controller:** `Player` pairs `player_state` (data) with a `Controller` (decisions), so strategies can be swapped without touching game state.
 - **Strategies as `Controller` subclasses:** `AIController` and `HumanController`; the latter is a CLI for live debugging only, not a feature for games against humans.
-- **Piles are the only card state:** `PlayerState` holds hand, draw pile, discard pile and play area. Total deck and VP are calculated, never stored, so they can't get out of sync.
+- **Piles are the only card state:** `player_state` holds hand, draw pile, discard pile and play area. Total deck and VP are calculated, never stored, so they can't get out of sync.
 - **Piles are private:** only engine methods edit the pile lists, so each rule lives in one place.
-- **Constructors take state as given:** `PlayerState` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
+- **Constructors take state as given:** `player_state` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
 - **One RNG per game:** `Game` owns a `random.Random(seed)` instead of using the global `random`, for reproducible games.
 - **One `Card` class:** cards are frozen instances (attrs `@frozen`) with number fields plus an optional `effect` function, not one subclass per card.
-- **Turn values on `PlayerState`:** actions, buys and coins live there and are reset each turn. `PlayerState` is an attrs `@define` class: the values are private fields with `validators.ge(0)`, exposed through read-only properties, so only the class itself changes them and every assignment is checked.
-- **Pile logic on `PlayerState`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored. `Game` has no draw or discard of its own and exposes the RNG through a read-only `rng` property.
-- **Playing a card is split:** `Game.resolve_card` calls `PlayerState.play_card` (checks the hand, applies the numbers, moves the card) and then starts the effect, so `PlayerState` only changes itself.
+- **Turn values on `player_state`:** actions, buys and coins live there and are reset each turn. `player_state` is an attrs `@define` class: the values are private fields with `validators.ge(0)`, exposed through read-only properties, so only the class itself changes them and every assignment is checked.
+- **Pile logic on `player_state`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored. `Game` has no draw or discard of its own and exposes the RNG through a read-only `rng` property.
+- **Playing a card is split:** `Game.resolve_card` calls `player_state.play_card` (checks the hand, applies the numbers, moves the card) and then starts the effect, so `player_state` only changes itself.
 - **Implicit phases*:** `play_turn` calls the action, buy and cleanup phases in order, with no phase variable.
 - **Fixed player order*:** the list never changes during a game, and the turn counter modulo the list length gives the current player, so who started stays known for the tie-break.
 

@@ -8,14 +8,14 @@ if (
     TYPE_CHECKING
 ):  # only imported for the type checker, so no circular import at runtime
     from main import Game
-    from players import PlayerState
+    from players import player_state
 
 
 class CardNotFound(RuntimeError):
     """Raised when a card is attempted to be accessed that wasn't found"""
 
 
-type Effect = Callable[[Game, PlayerState], None]
+type Effect = Callable[[Game, player_state], None]
 
 
 class CardType(Enum):
@@ -41,17 +41,16 @@ class Card:
 
 # TODO: refactor these functions with Game class to accomodate gain
 
-def council_room(game: Game, my_state: PlayerState) -> None:
+def council_room(game: Game, my_state: player_state) -> None:
     for player in game.players:
         if player.state is not my_state:
-            player.state.draw(1, game.rng)
+            player.state.draw(amount=1, rng=game.rng)
 
 
-def witch(game: Game, my_state: PlayerState) -> None:
+def witch(game: Game, my_state: player_state) -> None:
     for player in game.players:
         if player.state is not my_state and MOAT not in player.state.hand:
-            #game.gain???
-            pass
+            game.resolve_card_gain(player_state=player.state, card=CURSE)
 
 
 # treasure cards

@@ -1,7 +1,7 @@
 import random
 
 from cards import PROVINCE, Card
-from players import Player, PlayerState
+from players import Player, player_state
 
 class PileEmpty(RuntimeError): ...
 class PileNotFound(RuntimeError): ...
@@ -27,6 +27,11 @@ class Game:
         self._seed = seed
         self._turn: int = 0
         self._supply = dict(kingdom | treasury | victory_cards | curses)
+
+    def _pile_count(self, card: Card) -> int:
+        if card not in self._supply.keys():
+            raise PileNotFound(f"tried buying {card.name} from supply that isn't in supply: {self._supply}")
+        return self._supply[card]
 
     @property
     def rng(self):
@@ -105,17 +110,21 @@ class Game:
                 winners.append(player)
         return winners
 
-    def resolve_card_play(self, playerState: PlayerState, card: Card) -> None:
-        playerState.play_card(card=card, rng=self.rng)
+    def resolve_card_play(self, player_state: player_state, card: Card) -> None:
+        player_state.play_card(card=card, rng=self.rng)
         if card.effect is not None:
-            card.effect(self, playerState)
-        
+            card.effect(self, player_state)
 
-    def resolve_card_buy(self, playerState: PlayerState, card: Card) -> None:
-        if card not in self._supply.keys():
-            raise PileNotFound(f"{playerState!r} tried buying {card.name} from supply that isn't in supply: {self._supply}")
-        if self._supply[card] <= 0:
-            raise PileEmpty(f"{playerState!r} tried buying {card.name} from empty pile - supply count: {self._supply[card]}")
+    def resolve_card_gain(self, player_state: player_state, card: Card) -> None:
+        if self._pile_count(Card) <= 0:
+            return False
+        player_state.gain(card)
         self._supply[card] -= 1
-        playerState.buy_card(card)
+        return True
         
+    def resolve_card_buy(self, player_state: player_state, card: Card) -> None:
+        if self._pile_count(card) <= 0:
+            raise PileEmpty(f"{player_state!r} tried buying {card.name} from empty pile - supply count: {self._supply[card]}")
+        player_state.pay(card.cost)
+        self.resolve_card_gain(player_state, card)
+
