@@ -1,7 +1,7 @@
 import random
 
 from cards import PROVINCE, Card
-from players import Player, player_state
+from players import Player, PlayerState
 
 class PileEmpty(RuntimeError): ...
 class PileNotFound(RuntimeError): ...
@@ -110,19 +110,19 @@ class Game:
                 winners.append(player)
         return winners
 
-    def play_card(self, player_state: player_state, card: Card) -> None:
+    def play_card(self, player_state: PlayerState, card: Card) -> None:
         player_state.play_card(card=card, rng=self.rng)
         if card.effect is not None:
             card.effect(self, player_state)
 
-    def gain_card(self, player_state: player_state, card: Card) -> None:
+    def gain_card(self, player_state: PlayerState, card: Card) -> None:
         if self._pile_count(Card) <= 0:
             return False
         player_state.gain(card)
         self._supply[card] -= 1
         return True
         
-    def buy_card(self, player_state: player_state, card: Card) -> None:
+    def buy_card(self, player_state: PlayerState, card: Card) -> None:
         if self._pile_count(card) <= 0:
             raise PileEmpty(f"{player_state!r} tried buying {card.name} from empty pile - supply count: {self._supply[card]}")
         player_state.pay(card.cost)
