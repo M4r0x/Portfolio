@@ -1,22 +1,5 @@
-from collections.abc import Callable
 from enum import Enum, auto
-from typing import TYPE_CHECKING
-
 from attrs import field, frozen
-
-from players import PlayerState
-
-if (
-    TYPE_CHECKING
-):  # only imported for the type checker, so no circular import at runtime
-    from main import Game
-
-
-class CardNotFound(RuntimeError):
-    """Raised when a card is attempted to be accessed that wasn't found"""
-
-
-type Effect = Callable[[Game, PlayerState], None]
 
 
 class CardType(Enum):
@@ -38,40 +21,28 @@ class Card:
     draw: int = 0
     buys: int = 0
     actions: int = 0
-    effect: Effect | None = field(default=None, eq=False)
-
-# TODO: refactor these functions with Game class to accomodate gain
-
-def council_room(game: Game, my_state: PlayerState) -> None:
-    for player in game.players:
-        if player.state is not my_state:
-            player.state.draw(amount=1, rng=game.rng)
-
-
-def witch(game: Game, my_state: PlayerState) -> None:
-    for player in game.players:
-        if player.state is not my_state and MOAT not in player.state.hand:
-            game.gain_card(player_state=player.state, card=CURSE)
 
 
 # treasure cards
 
 COPPER = Card(
-    victory_points=0, name="Copper", cost=0, coins=1, types=[CardType.TREASURE]
+    victory_points=0, name="COPPER", cost=0, coins=1, types=[CardType.TREASURE]
 )
 SILVER = Card(
-    victory_points=0, name="Silver", cost=3, coins=2, types=[CardType.TREASURE]
+    victory_points=0, name="SILVER", cost=3, coins=2, types=[CardType.TREASURE]
 )
-GOLD = Card(victory_points=0, name="Gold", cost=6, coins=3, types=[CardType.TREASURE])
+GOLD = Card(victory_points=0, name="GOLD", cost=6, coins=3, types=[CardType.TREASURE])
 
 # victory_points cards
 
-ESTATE = Card(victory_points=1, name="Estate", cost=2, coins=0, types=[CardType.VICTORY])
+ESTATE = Card(
+    victory_points=1, name="ESTATE", cost=2, coins=0, types=[CardType.VICTORY]
+)
 DUCHY = Card(victory_points=3, name="DUCHY", cost=5, coins=0, types=[CardType.VICTORY])
 PROVINCE = Card(
-    victory_points=6, name="Province", cost=8, coins=0, types=[CardType.VICTORY]
+    victory_points=6, name="PROVINCE", cost=8, coins=0, types=[CardType.VICTORY]
 )
-CURSE = Card(victory_points=-1, name="Curse", cost=0, coins=0, types=[CardType.CURSE])
+CURSE = Card(victory_points=-1, name="CURSE", cost=0, coins=0, types=[CardType.CURSE])
 
 
 # kingdom cards
@@ -79,20 +50,20 @@ CURSE = Card(victory_points=-1, name="Curse", cost=0, coins=0, types=[CardType.C
 ## normal cases
 
 VILLAGE = Card(
-    name="Village",
+    name="VILLAGE",
     cost=3,
     types=[CardType.ACTION],
     draw=1,
     actions=2,
 )
 SMITHY = Card(
-    name="Smithy",
+    name="SMITHY",
     cost=4,
     types=[CardType.ACTION],
     draw=3,
 )
 MARKET = Card(
-    name="Market",
+    name="MARKET",
     cost=5,
     coins=1,
     types=[CardType.ACTION],
@@ -101,14 +72,14 @@ MARKET = Card(
     buys=1,
 )
 LABORATORY = Card(
-    name="Laboratory",
+    name="LABORATORY",
     cost=5,
     types=[CardType.ACTION],
     draw=2,
     actions=1,
 )
 FESTIVAL = Card(
-    name="Festival",
+    name="FESTIVAL",
     cost=5,
     coins=2,
     types=[CardType.ACTION],
@@ -119,36 +90,32 @@ FESTIVAL = Card(
 ## special cases
 
 COUNCIL_ROOM = Card(
-    name="Council Room",
+    name="COUNCIL_ROOM",
     cost=5,
     types=[CardType.ACTION],
     draw=4,
     buys=1,
-    effect=council_room,
 )
 MERCHANT = Card(
-    name="Merchant",
+    name="MERCHANT",
     cost=3,
     types=[CardType.ACTION],
     draw=1,
     actions=1,
 )
 MOAT = Card(
-    name="Moat",
+    name="MOAT",
     cost=2,
     types=[CardType.ACTION, CardType.REACTION],
     draw=2,
 )
 WITCH = Card(
-    name="Witch",
+    name="WITCH",
     cost=5,
     types=[CardType.ACTION, CardType.ATTACK],
     draw=2,
-    effect=witch,
 )
-GARDENS = Card(
-    name="Gardens", cost=4, coins=0, types=[CardType.VICTORY]
-)
+GARDENS = Card(name="GARDENS", cost=4, coins=0, types=[CardType.VICTORY])
 
 DEFAULT_DECK = (
     COPPER,

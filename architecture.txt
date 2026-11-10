@@ -1,0 +1,138 @@
+DOMINION SIMULATOR - STRUCTURE
+==============================
+
+Reflects the target structure discussed so far:
+  - Card is pure data (no effect field)
+  - card effects are Game methods, looked up via Game._effects
+  - controller interface is not decided yet (marked "planned")
+
+
+1. MODULE DEPENDENCIES
+----------------------
+
+  main.py --------------> players.py ------------> controllers.py
+     |                        |                          |
+     |                        v                          |
+     +-----------------> cards.py <----------------------+
+
+  arrow = "imports". cards.py imports nothing from the project -> no cycle.
+
+
+2. CLASS RELATIONSHIPS
+----------------------
+
+                 +------------+
+                 |    Game    |
+                 +------------+
+                   |    |    |   supply  : Card -> count
+                   |    |    |
+   +---------------+    |    +-----------------------------+
+   | owns 2..n          |   effects : Card -> method       |
+   |                    +------------------------------+   |
+   v                                                   v   v
++--------+  owns 1  +-------------+  holds 0..n     +--------+
+| Player |--------->| PlayerState |---------------->|  Card  |
++--------+          +-------------+                 +--------+
+   | owns 1                                            ^   | has 1..n
+   |                                                   |   |
+   v                                                   |   v
++------------+  chooses Card (planned)                 | +----------+
+| Controller |-----------------------------------------+ | CardType |
++------------+                                           +----------+
+   ^        ^
+   |        |  inherits
++-------+ +-----+
+| Human | |  AI |
++-------+ +-----+
+
+  Legend
+    A ---> B   A references B (label = kind of relation, multiplicity at B)
+    ^          inheritance (subclass below, base class above)
+    owns       A creates/holds B for its whole lifetime (composition)
+    holds      A stores references to shared B instances
+    chooses    A returns a B as a decision
+
+
+3. DESCRIPTIONS
+---------------
+
+cards.py  -- static card definitions, no behaviour
+
+  CardType (Enum)
+    Category tags: ACTION, TREASURE, VICTORY, CURSE, ATTACK, REACTION.
+    A card can carry several (Moat = ACTION + REACTION).
+
+  Card (frozen attrs class)
+    Immutable definition of one card kind: name, types, cost,
+    victory_points and the fixed bonuses (coins, draw, buys, actions).
+    Hashable -> usable as dict key (Game._supply, Game._effects).
+
+  Card constants (COPPER ... GARDENS)
+    One instance per card kind. Every copy in every deck references the
+    same instance, so `card is SILVER` works.
+
+  DEFAULT_DECK
+    Starting deck: 7x Copper, 3x Estate.
+
+  CardNotFound
+    Raised when a card expected in a pile is not there.
+
+
+controllers.py  -- how a player decides
+
+  Controller (ABC)
+    Decision interface. Planned: receives a decision request (which
+    action to play, what to buy) plus the valid options, returns a Card
+    or None (= skip). Exact interface still open.
+
+  HumanController
+    Decisions via user input. (planned)
+
+  AIController
+    Decisions via a strategy; the object of the optimization. (planned)
+
+
+players.py  -- what a player has
+
+  PlayerState
+    All mutable per-player state: four piles (hand, draw pile, discard
+    pile, play area) and turn counters (actions, buys, coins, turn).
+    Writes only its own data.
+      draw(n, rng)          draw n cards, reshuffle discard when empty
+      play_card(card, rng)  hand -> play area, apply the card's bonuses,
+                            Merchant bonus on the first Silver
+      gain(card)            put a card on the discard pile
+      pay(cost)             spend 1 buy and `cost` coins
+      cleanup(rng)          reset counters, discard hand + play area,
+                            draw 5
+      deck                  all cards the player owns (derived)
+      victory_points        VP over the whole deck, incl. Gardens
+
+  Player
+    Pairs one PlayerState (what the player has) with one Controller
+    (how the player decides). No logic of its own.
+
+
+main.py  -- runs the game, coordinates everything spanning several objects
+
+  Game
+    Owns the players, the supply, the RNG (random number generator,
+    seeded per game) and the turn counter.
+      run()                 initial draw, turns until game end,
+                            returns the winner(s)
+      play_turn(player)     action -> buy -> cleanup phase
+      action_phase          (not implemented)
+      buy_phase             (not implemented)
+      cleanup_phase         delegates to PlayerState.cleanup
+      play_card(state, c)   PlayerState.play_card, then the card's
+                            effect from _effects (if any)
+      gain_card(state, c)   take c from the supply into the discard pile
+      buy_card(state, c)    pay, then gain
+      is_game_over()        Province pile empty or 3 piles empty
+      determine_winners()   most VP; tie -> fewer turns; else shared
+      _council_room(state)  card effect: every other player draws 1
+      _witch(state)         card effect: every other player without
+                            Moat gains a Curse
+
+  PileEmpty / PileNotFound
+    Raised when buying from an empty pile / a card not in the supply.

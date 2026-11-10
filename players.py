@@ -2,56 +2,71 @@ import random
 
 from attrs import define, field, validators
 
-from cards import DEFAULT_DECK, GARDENS, MERCHANT, SILVER, Card, CardNotFound, CardType
+from cards import DEFAULT_DECK, GARDENS, MERCHANT, SILVER, Card, CardType
 from controllers import Controller
 
+
+class NoActionsLeft(RuntimeError): ...
+
+
+class CardNotInHand(RuntimeError):
+    """Raised when a card is attempted to be accessed from hand that wasn't found"""
 
 
 @define(eq=False)
 class PlayerState:
-    _hand : list[Card] = field(factory=list, converter=list)
-    _draw_pile : list[Card] = field(factory=list, converter=list)
-    _discard_pile : list[Card] = field(factory=lambda: list(DEFAULT_DECK), converter=list)
-    _play_area : list[Card] = field(factory=list, converter=list)
-    _buys = field(default=1, init=False, validator=validators.ge(0))
-    _actions = field(default=1, init=False, validator=validators.ge(0))
-    _coins = field(default=0, init=False, validator=validators.ge(0))
-    _turn = field(default=0, init=False)
+    _hand: list[Card] = field(factory=list, converter=list)
+    _draw_pile: list[Card] = field(factory=list, converter=list)
+    _discard_pile: list[Card] = field(
+        factory=lambda: list(DEFAULT_DECK), converter=list
+    )
+    _play_area: list[Card] = field(factory=list, converter=list)
+    _buys: int = field(default=1, init=False, validator=validators.ge(0))
+    _actions: int = field(default=1, init=False, validator=validators.ge(0))
+    _coins: int = field(default=0, init=False, validator=validators.ge(0))
+    _turn: int = field(default=0, init=False)
 
     def gain(self, card: Card) -> None:
         self._discard_pile.append(card)
 
-    def play_card(self, card: Card, rng: random.Random) -> None:
-        
+    def play(self, card: Card, rng: random.Random) -> None:
         if card not in self.hand:
-            raise CardNotFound(
+            raise CardNotInHand(
                 f"tried moving {card.name} to play area {self.play_area} even though its not in the players hand {self._hand}"
             )
-            
-        if CardType.TREASURE not in card.types:
+
+        is_treasure = CardType.TREASURE in card.types
+        is_action = CardType.ACTION in card.types
+
+        if not (is_treasure or is_action):
+            raise ValueError(f"{card.name} cannot be played")
+
+        if is_action:
+            if self._actions <= 0:
+                raise NoActionsLeft(f"cannot play {card.name}: no actions left")
             self._actions -= 1
 
         self._actions += card.actions
         self._buys += card.buys
         self._coins += card.coins
-        self.draw(amount=card.draw, rng=rng)
         self._hand.remove(card)
+        self.draw(amount=card.draw, rng=rng)
         self._play_area.append(card)
-        
-        # code correctness here depends on MERCHANT not being playable in the same turn after SILVER
-        if card is SILVER:
+
+        # Merchant: +1 coin per Merchant in play on the first Silver of the turn
+        if card == SILVER:
             merchants_played = self.play_area.count(MERCHANT)
             silver_played = self.play_area.count(SILVER)
             if silver_played == 1:
                 self._coins += merchants_played
-    
-    @property
-    def play_area(self) -> list[Card]:
-        return self._play_area
 
     @property
-    def hand(self) -> list[Card]:
-        return self._hand
+    def play_area(self) -> tuple[Card, ...]:
+        return tuple(self._play_area)
+
+    @property
+    def hand(self) -> tuple[Card, ...]:
+        return tuple(self._hand)
 
     @property
     def turn(self) -> int:
@@ -73,40 +88,43 @@ class PlayerState:
         return self._coins
 
     @property
-    def deck(self) -> list[Card]:
-        return self._hand + self._draw_pile + self._discard_pile + self._play_area
+    def deck(self) -> tuple[Card, ...]:
+        return tuple(
+            self._hand + self._draw_pile + self._discard_pile + self._play_area
+        )
 
     @property
     def victory_points(self) -> int:
         victory_points = 0
         gardens: int = 0
-        for card in self.deck:
-            if card is GARDENS:
+        deck = self.deck
+        for card in deck:
+            if card == GARDENS:
                 gardens += 1
             else:
                 victory_points += card.victory_points
         # gardens are worth 1 victory_points for each 10 cards (rounded down)
-        victory_points += gardens * (len(self.deck) // 10)
+        victory_points += gardens * (len(deck) // 10)
         return victory_points
 
     def pay(self, cost: int) -> None:
         if self._buys <= 0 or self._coins < cost:
-            raise ValueError(f"cannot pay {cost}: buys={self._buys}, coins={self._coins}")
+            raise ValueError(
+                f"cannot pay {cost}: buys={self._buys}, coins={self._coins}"
+            )
         self._buys -= 1
         self._coins -= cost
-        
-    
+
     def draw(self, amount: int, rng: random.Random) -> None:
         for _ in range(amount):
             if len(self._draw_pile) <= 0:
                 self._draw_pile.extend(self._discard_pile)
                 rng.shuffle(self._draw_pile)
                 self._discard_pile.clear()
-        
+
             if len(self._draw_pile) == 0:
                 return
             self._hand.append(self._draw_pile.pop())
-
 
     def cleanup(self, rng: random.Random):
         # reset turn counters
@@ -125,17 +143,15 @@ class PlayerState:
 class Player:
     _state: PlayerState
     _controller: Controller
-    
+
     def __init__(self, controller: Controller, state: PlayerState | None = None):
         self._state = state if state is not None else PlayerState()
         self._controller = controller
-        
+
     @property
-    def state(self):
+    def state(self) -> PlayerState:
         return self._state
-    
+
     @property
-    def controller(self):
+    def controller(self) -> Controller:
         return self._controller
-    
-        
