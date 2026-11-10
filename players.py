@@ -1,85 +1,81 @@
 import random
 
-from cards import GARDENS, Card
+from attrs import define, field, validators
+
+from cards import DEFAULT_DECK, GARDENS, MERCHANT, SILVER, Card, CardNotFound, CardType
 from controllers import Controller
 
 
-class NoCoinsRemainingError(Exception):
-    pass
 
-
-class NoBuysRemainingError(RuntimeError):
-    """Raised when a buy is attempted with 0 buys left in the current turn."""
-
-    pass
-
-
-class NoActionsRemainingError(RuntimeError):
-    """Raised when an action is attempted with 0 actions left in the current turn."""
-
-    pass
-
-
+@define(eq=False)
 class PlayerState:
+    _hand : list[Card] = field(factory=list, converter=list)
+    _draw_pile : list[Card] = field(factory=list, converter=list)
+    _discard_pile : list[Card] = field(factory=lambda: list(DEFAULT_DECK), converter=list)
+    _play_area : list[Card] = field(factory=list, converter=list)
+    _buys = field(default=1, init=False, validator=validators.ge(0))
+    _actions = field(default=1, init=False, validator=validators.ge(0))
+    _coins = field(default=0, init=False, validator=validators.ge(0))
+    _turn = field(default=0, init=False)
 
-    def __init__(
-        self,
-        hand: list[Card],
-        draw_pile: list[Card],
-        discard_pile: list[Card],
-        play_area,
-    ):
-        self._hand = hand
-        self._draw_pile = draw_pile
-        self._discard_pile = discard_pile
-        self._play_area = play_area
-        self._buys = 1
-        self._actions = 1
-        self._turn = 0
+    def gain(self, card: Card) -> None:
+        self._discard_pile.append(card)
+
+    def play_card(self, card: Card, rng: random.Random) -> None:
+        
+        if card not in self.hand:
+            raise CardNotFound(
+                f"tried moving {card.name} to play area {self.play_area} even though its not in the players hand {self._hand}"
+            )
+            
+        if CardType.TREASURE not in card.types:
+            self._actions -= 1
+
+        self._actions += card.actions
+        self._buys += card.buys
+        self._coins += card.coins
+        self.draw(amount=card.draw, rng=rng)
+        self._hand.remove(card)
+        self._play_area.append(card)
+        
+        # code correctness here depends on MERCHANT not being playable in the same turn after SILVER
+        if card is SILVER:
+            merchants_played = self.play_area.count(MERCHANT)
+            silver_played = self.play_area.count(SILVER)
+            if silver_played == 1:
+                self._coins += merchants_played
+
+    def buy_card(self, card: Card) -> None:
+        self._buys -= 1
+        self._coins -= card.cost
+        self.gain(card)
+    
+    @property
+    def play_area(self) -> list[Card]:
+        return self._play_area
+
+    @property
+    def hand(self) -> list[Card]:
+        return self._hand
 
     @property
     def turn(self) -> int:
-        return self._turn  
+        return self._turn
 
     def turn_increment(self) -> None:
-        self.turn += 1
-
+        self._turn += 1
 
     @property
     def buys(self) -> int:
         return self._buys
 
-    @buys.setter
-    def buys(self, amount: int) -> None:
-        self._buys += amount
-        if self._buys < 0:
-            raise NoBuysRemainingError(
-                f"tried buying despite amount of buys left being {self._buys!r}"
-            )
-
     @property
     def actions(self) -> int:
         return self._actions
 
-    @actions.setter
-    def actions(self, amount: int) -> None:
-        self._actions += amount
-        if self._actions < 0:
-            raise NoActionsRemainingError(
-                f"tried an action despite amount of actions left being {self._buys!r}"
-            )
-
     @property
     def coins(self) -> int:
         return self._coins
-
-    @coins.setter
-    def coins(self, value: int) -> None:
-        self._actions += value
-        if self._actions < 0:
-            raise NoCoinsRemainingError(
-                f"can't have negative coins, had {self._buys!r} coins"
-            )
 
     @property
     def deck(self) -> list[Card]:
@@ -95,32 +91,49 @@ class PlayerState:
             else:
                 vp += card.vp
         # gardens are worth 1 vp for each 10 cards (rounded down)
-        vp += gardens * len(self.deck)//10
+        vp += gardens * (len(self.deck) // 10)
+        return vp
 
-    def draw(self, amount: int, rng: random):
-        while amount > 0:
+    def draw(self, amount: int, rng: random.Random) -> None:
+        for _ in range(amount):
             if len(self._draw_pile) <= 0:
                 self._draw_pile.extend(self._discard_pile)
                 rng.shuffle(self._draw_pile)
                 self._discard_pile.clear()
+        
+            if len(self._draw_pile) == 0:
+                return
             self._hand.append(self._draw_pile.pop())
-            amount -= 1
 
-    def discard(self):
-        # discards both hand cards and play area cards
+
+    def cleanup(self, rng: random.Random):
+        # reset turn counters
+        self._actions = 1
+        self._buys = 1
+        self._coins = 0
+        # discard hand cards and play area cards
         self._discard_pile.extend(self._play_area)
         self._play_area.clear()
         self._discard_pile.extend(self._hand)
         self._hand.clear()
-
-    def cleanup(self, rng: random):
-        self._actions = 1
-        self._buy = 1
-        self._coins = 0
-        self.discard()
+        # draw new cards in advance for following turn (relevant for MOAT for example)
         self.draw(5, rng)
 
 
 class Player:
-    state: PlayerState
-    controller: Controller
+    _state: PlayerState
+    _controller: Controller
+    
+    def __init__(self, controller: Controller, state: PlayerState | None = None):
+        self._state = state if state is not None else PlayerState()
+        self._controller = controller
+        
+    @property
+    def state(self):
+        return self._state
+    
+    @property
+    def controller(self):
+        return self._controller
+    
+        

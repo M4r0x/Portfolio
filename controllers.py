@@ -1,12 +1,12 @@
-from abc import ABC, abstractmethod
+from abc import ABC
 
+# TODO: implement these
 
 class Controller(ABC):
+    
     # not yet sure how decisions will be passed to this and the chosen decision
     # returned or does it resolve the effect here? unsure
-    @abstractmethod
-    def play():
-        pass
+    pass
 
 
 class HumanController(Controller):

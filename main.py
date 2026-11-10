@@ -1,7 +1,10 @@
-from abc import ABC, abstractmethod
 import random
+
 from cards import PROVINCE, Card
 from players import Player, PlayerState
+
+class PileEmpty(RuntimeError): ...
+class PileNotFound(RuntimeError): ...
 
 
 class Game:
@@ -23,17 +26,22 @@ class Game:
         self._rng = random.Random(seed)
         self._seed = seed
         self._turn: int = 0
-        self._supply = kingdom | treasury | victory_cards | curses
+        self._supply = dict(kingdom | treasury | victory_cards | curses)
+
+    @property
+    def rng(self):
+        return self._rng
 
     def play_game(self) -> list[Player]:
         # runs one full game and returns the winner(s), two players on a shared win
         # tests can skip this and call a single phase with prepared players
-        self.cleanup_phase()
+        for player in self.players:
+            self.cleanup_phase(player)
 
         # the end condition is only checked between turns, as in the rules
         while not self.is_game_over():
             # the player list stays fixed, so the turn counter tells whose turn it is
-            current_player = self._players[self._turn % len(self._players)]
+            current_player = self.players[self._turn % len(self.players)]
             self.play_turn(current_player)
             self._turn += 1
 
@@ -48,7 +56,6 @@ class Game:
     def action_phase(self, player: Player) -> None:
         # TODO: give controller list of valid choices with skip? unsure
 
-
         # while the player has actions left and an action card in hand:
         #   ask the controller which action to play (None ends the phase)
         #   spend 1 action, move the card from hand to play area, resolve its effect
@@ -56,8 +63,7 @@ class Game:
 
     def buy_phase(self, player: Player) -> None:
         # TODO: give controller list of valid choices with skip? unsure
-        
-        
+
         # play all treasures from hand automatically and add up the coins
         # while the player has buys left:
         #   ask the controller what to buy (None ends the phase)
@@ -74,7 +80,7 @@ class Game:
 
         # or any 3 supply piles are empty
         empty_piles = 0
-        for count in self._supply.keys:
+        for count in self._supply.values():
             if count <= 0:
                 empty_piles += 1
         return empty_piles >= 3
@@ -99,15 +105,17 @@ class Game:
                 winners.append(player)
         return winners
 
-    def draw(playerState: PlayerState, amount: int) -> None:
-        # unsure if these should be kept
-        pass
+    def resolve_card_play(self, playerState: PlayerState, card: Card) -> None:
+        playerState.play_card(card=card, rng=self.rng)
+        if card.effect is not None:
+            card.effect(self, playerState)
+        
 
-    def discard(playerState: PlayerState, cards: list[Card]) -> None:
-        # unsure if these should be kept
-        pass
-
-    def buy(playerState: PlayerState, card: Card) -> None:
-        # reference playerState
-        # reference kingdom
-        pass
+    def resolve_card_buy(self, playerState: PlayerState, card: Card) -> None:
+        if card not in self._supply.keys():
+            raise PileNotFound(f"{playerState!r} tried buying {card.name} from supply that isn't in supply: {self._supply}")
+        if self._supply[card] <= 0:
+            raise PileEmpty(f"{playerState!r} tried buying {card.name} from empty pile - supply count: {self._supply[card]}")
+        self._supply[card] -= 1
+        playerState.buy_card(card)
+        

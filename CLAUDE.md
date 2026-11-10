@@ -40,9 +40,10 @@ Major decisions that are visible in the code. The reasoning and history are in `
 - **Piles are private:** only engine methods edit the pile lists, so each rule lives in one place.
 - **Constructors take state as given:** `PlayerState` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
 - **One RNG per game:** `Game` owns a `random.Random(seed)` instead of using the global `random`, for reproducible games.
-- **One `Card` dataclass:** cards are frozen instances with number fields plus an optional `effect` function, not one subclass per card.
-- **Turn values on `PlayerState`:** actions and buys live there and are reset each turn.
-- **Pile logic on `PlayerState`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored.
+- **One `Card` class:** cards are frozen instances (attrs `@frozen`) with number fields plus an optional `effect` function, not one subclass per card.
+- **Turn values on `PlayerState`:** actions, buys and coins live there and are reset each turn. `PlayerState` is an attrs `@define` class: the values are private fields with `validators.ge(0)`, exposed through read-only properties, so only the class itself changes them and every assignment is checked.
+- **Pile logic on `PlayerState`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored. `Game` has no draw or discard of its own and exposes the RNG through a read-only `rng` property.
+- **Playing a card is split:** `Game.resolve_card` calls `PlayerState.play_card` (checks the hand, applies the numbers, moves the card) and then starts the effect, so `PlayerState` only changes itself.
 - **Implicit phases*:** `play_turn` calls the action, buy and cleanup phases in order, with no phase variable.
 - **Fixed player order*:** the list never changes during a game, and the turn counter modulo the list length gives the current player, so who started stays known for the tie-break.
 
