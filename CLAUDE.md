@@ -40,7 +40,7 @@ Major decisions that are visible in the code. The reasoning and history are in `
 - **Piles are private:** only engine methods edit the pile lists, so each rule lives in one place.
 - **Constructors take state as given:** `player_state` takes its piles, and `Game` takes the players in order without shuffling or dealing. `Game.start()` deals separately, so tests can prepare any state and seat swaps stay under control.
 - **One RNG per game:** `Game` owns a `random.Random(seed)` instead of using the global `random`, for reproducible games.
-- **One `Card` class:** cards are frozen instances (attrs `@frozen`) with number fields plus an optional `effect` function, not one subclass per card.
+- **One `Card` class:** cards are frozen instances (attrs `@frozen`) with number fields only, not one subclass per card. Special effects (Witch, Council Room) live in `Game` as a card → function dict, because effects on `Card` caused a circular import (where they should live is open, see log 2026-11-11).
 - **Turn values on `player_state`:** actions, buys and coins live there and are reset each turn. `player_state` is an attrs `@define` class: the values are private fields with `validators.ge(0)`, exposed through read-only properties, so only the class itself changes them and every assignment is checked.
 - **Pile logic on `player_state`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored. `Game` has no draw or discard of its own and exposes the RNG through a read-only `rng` property.
 - **Playing a card is split:** `Game.resolve_card` calls `player_state.play_card` (checks the hand, applies the numbers, moves the card) and then starts the effect, so `player_state` only changes itself.

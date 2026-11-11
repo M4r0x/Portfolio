@@ -2,8 +2,21 @@ import random
 
 from attrs import define, field, validators
 
-from cards import DEFAULT_DECK, GARDENS, MERCHANT, SILVER, Card, CardType
+from cards import COPPER, ESTATE, GARDENS, MERCHANT, SILVER, Card, CardType
 from controllers import Controller
+
+DEFAULT_DECK = (
+    COPPER,
+    COPPER,
+    COPPER,
+    COPPER,
+    COPPER,
+    COPPER,
+    COPPER,
+    ESTATE,
+    ESTATE,
+    ESTATE,
+)
 
 
 class NoActionsLeft(RuntimeError): ...

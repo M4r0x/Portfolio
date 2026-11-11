@@ -118,15 +118,3 @@ WITCH = Card(
 )
 GARDENS = Card(name="GARDENS", cost=4, coins=0, types=[CardType.VICTORY])
 
-DEFAULT_DECK = (
-    COPPER,
-    COPPER,
-    COPPER,
-    COPPER,
-    COPPER,
-    COPPER,
-    COPPER,
-    ESTATE,
-    ESTATE,
-    ESTATE,
-)

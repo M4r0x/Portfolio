@@ -26,26 +26,41 @@ class Game:
         victory_cards: dict[Card, int],
         curses: dict[Card, int],
     ):
-        # value validity checks
+        self._effects: dict[Card, Callable[[PlayerState], None]] = {
+            COUNCIL_ROOM: self._evoke_council_room,
+            WITCH: self._evoke_witch,
+        }
+        self._victory_cards = victory_cards
+        self._treasury = treasury
+        self._kingdom = kingdom
+        self._curses = curses
+        self._supply = kingdom | treasury | victory_cards | curses
+        self._players = players
+        self._rng = random.Random(seed)
+        self._seed = seed
+        self._turn: int = 0
 
-        if PROVINCE not in victory_cards:
+        self._check_state_validity()
+
+    def _check_state_validity(self):
+        if PROVINCE not in self._victory_cards:
             raise ValueError(
-                f"no provinces provided in given victory_cards: {[card.name for card in victory_cards.keys()]}"
+                f"no provinces provided in given victory_cards: {[card.name for card in self._victory_cards.keys()]}"
             )
 
-        if (player_count := len(players)) > 6 or player_count < 2:
+        if (player_count := len(self._players)) > 6 or player_count < 2:
             raise ValueError(
                 f"incorrect amount of players provided for game: {player_count}"
             )
 
-        ## set implictely removes duplicates, works thanks to @define(eq=False)
-        states = {player.state for player in players}
-        if len(states) != len(players):
+        # set implictely removes duplicates, works thanks to @define(eq=False)
+        states = {player.state for player in self._players}
+        if len(states) != len(self._players):
             raise ValueError("players must not share a PlayerState")
 
-        ## check for duplicate cards in supply groups e.g., GARDENS in victory_cards and kingdom and then one of them being overwritten silently
+        # check for duplicate cards in supply groups e.g., GARDENS in victory_cards and kingdom and then one of them being overwritten silently
         supply: dict[Card, int] = {}
-        for piles in (kingdom, treasury, victory_cards, curses):
+        for piles in (self._kingdom, self._treasury, self._victory_cards, self._curses):
             duplicates = supply.keys() & piles.keys()
             if duplicates:
                 raise ValueError(
@@ -53,38 +68,37 @@ class Game:
                 )
             supply.update(piles)
 
-        # value assignments
-
-        self._effects: dict[Card, Callable[[PlayerState], None]] = {
-            COUNCIL_ROOM: self._council_room,
-            WITCH: self._witch,
-        }
-        self._supply = supply
-        self._players = players
-        self._rng = random.Random(seed)
-        self._seed = seed
-        self._turn: int = 0
+        # check for negative pile counts
+        for card, count in supply.items():
+            if count < 0:
+                raise ValueError(
+                    f"negative pile count for {card.name}: {count})"
+                )
+        
 
     @property
     def seed(self) -> int:
         return self._seed
 
-    def _other_players(self, my_state: PlayerState) -> tuple[Player, ...]:
-        """All other players in turn order, starting with the one to the left."""
-        states = [player.state for player in self._players]
-        me = states.index(my_state)
-        return self._players[me + 1 :] + self._players[:me]
-
-    def _council_room(self, my_state: PlayerState) -> None:
-        for player in self._other_players(my_state):
+    # might want to move these somewhere else in the future, if the game class gets too big
+    def _evoke_council_room(self, state: PlayerState) -> None:
+        for player in self._get_other_players(state):
             player.state.draw(amount=1, rng=self._rng)
 
-    def _witch(self, my_state: PlayerState) -> None:
-        for player in self._other_players(my_state):
+    def _evoke_witch(self, state: PlayerState) -> None:
+        for player in self._get_other_players(state):
+            # might want to move this logic into the player class in the future
             if MOAT not in player.state.hand:
                 self.gain_card(player_state=player.state, card=CURSE)
 
-    def _pile_count(self, card: Card) -> int:
+
+    def _get_other_players(self, state: PlayerState) -> tuple[Player, ...]:
+        """All other players in turn order, starting with the one to the left."""
+        states = [player.state for player in self._players]
+        me = states.index(state)
+        return self._players[me + 1 :] + self._players[:me]
+
+    def _get_pile_count(self, card: Card) -> int:
         if card not in self._supply:
             names = ", ".join(c.name for c in self._supply)
             raise PileNotFound(f"{card.name} is not in the supply ({names})")
@@ -97,7 +111,7 @@ class Game:
             is_already_prepared = len(player.state.hand) > 0
             if is_already_prepared:
                 continue
-            self.cleanup_phase(player)
+            self.launch_cleanup_phase(player)
 
         # the end condition is only checked between turns, as in the rules
         while not self.is_game_over():
@@ -114,27 +128,26 @@ class Game:
 
     def play_turn(self, player: Player) -> None:
         player.state.turn_increment()
-        self.action_phase(player)
-        self.buy_phase(player)
-        self.cleanup_phase(player)
+        self.launch_action_phase(player)
+        self.launch_buy_phase(player)
+        self.launch_cleanup_phase(player)
 
-    def action_phase(self, player: Player) -> None:
+    def launch_action_phase(self, player: Player) -> None:
         # let the player play action cards until they run out of actions or choose to stop
         while player.state.actions > 0:
-            action_cards = [
-                card
-                for card in player.state.hand
-                if CardType.ACTION in card.types and player.state.coins >= card.cost
-            ]
-            affordable_cards = [
-                card for card in action_cards if player.state.coins >= card.cost
-            ]
-            chosen_action = player.controller.choose_action(affordable_cards)
+
+            actionable_cards: list[Card] = []
+            for card in player.state.hand:
+                if CardType.ACTION in card.types and player.state.coins >= card.cost:
+                    actionable_cards.append(card)
+
+            chosen_action = player.controller.choose_action(actionable_cards)
             if chosen_action is None:
                 break
+
             self.play_card(player_state=player.state, card=chosen_action)
 
-    def buy_phase(self, player: Player) -> None:
+    def launch_buy_phase(self, player: Player) -> None:
         # first auto play all treasure cards in hand
         for card in player.state.hand:
             if CardType.TREASURE in card.types:
@@ -143,22 +156,25 @@ class Game:
         # then let the player buy cards until they run out of buys or choose to stop
         while player.state.buys > 0:
 
-            affordable_cards = [
-                card
-                for card in self._supply
-                if player.state.coins >= card.cost and self._pile_count(card) > 0
-            ]
-            chosen_buy = player.controller.choose_buy(affordable_cards)
+            buyable_cards: list[Card] = []
+            for card, count in self._supply.items():
+                if count <= 0:
+                    continue
+                if player.state.coins >= card.cost:
+                    buyable_cards.append(card)
+
+            chosen_buy = player.controller.choose_buy(buyable_cards)
             if chosen_buy is None:
                 break
+
             self.buy_card(player_state=player.state, card=chosen_buy)
 
-    def cleanup_phase(self, player: Player) -> None:
+    def launch_cleanup_phase(self, player: Player) -> None:
         player.state.cleanup(self._rng)
 
     def is_game_over(self) -> bool:
         # the game ends if the provinces are empty
-        if self._supply[PROVINCE] <= 0:
+        if self._get_pile_count(PROVINCE) <= 0:
             return True
 
         # or any 3 supply piles are empty
@@ -169,6 +185,7 @@ class Game:
 
         if len(self._players) < 5:
             return empty_piles >= 3
+
         return empty_piles >= 4
 
     def determine_winners(self) -> list[Player]:
@@ -176,6 +193,7 @@ class Game:
         # tie: the player with fewer turns wins, equal turns means a shared win
         winners = []
         for player in self._players:
+
             if len(winners) == 0:
                 winners = [player]
                 continue
@@ -197,13 +215,13 @@ class Game:
             effect(player_state)
 
     def gain_card(self, player_state: PlayerState, card: Card) -> None:
-        if self._pile_count(card) <= 0:
+        if self._get_pile_count(card) <= 0:
             return
         player_state.gain(card)
         self._supply[card] -= 1
 
     def buy_card(self, player_state: PlayerState, card: Card) -> None:
-        if self._pile_count(card) <= 0:
+        if self._get_pile_count(card) <= 0:
             raise PileEmpty(
                 f"tried buying {card.name} from empty pile - supply count: {self._supply[card]}"
             )
