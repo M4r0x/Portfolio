@@ -157,9 +157,14 @@ class Player:
     _state: PlayerState
     _controller: Controller
 
-    def __init__(self, controller: Controller, state: PlayerState | None = None):
+    def __init__(self, name: str, controller: Controller, state: PlayerState | None = None):
         self._state = state if state is not None else PlayerState()
         self._controller = controller
+        self._name = name
+
+    @property
+    def name(self) -> str:
+        return self._name
 
     @property
     def state(self) -> PlayerState:
