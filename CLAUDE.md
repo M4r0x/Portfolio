@@ -44,6 +44,7 @@ Major decisions that are visible in the code. The reasoning and history are in `
 - **Turn values on `player_state`:** actions, buys and coins live there and are reset each turn. `player_state` is an attrs `@define` class: the values are private fields with `validators.ge(0)`, exposed through read-only properties, so only the class itself changes them and every assignment is checked.
 - **Pile logic on `player_state`:** draw and discard live with the piles, and the RNG is passed into `draw` rather than stored. `Game` has no draw or discard of its own and exposes the RNG through a read-only `rng` property.
 - **Playing a card is split:** `Game.resolve_card` calls `player_state.play_card` (checks the hand, applies the numbers, moves the card) and then starts the effect, so `player_state` only changes itself.
+- **Engine offers all legal choices:** each phase passes the controller every legal option (`None` ends the phase), and the engine only enforces rules. Whether a choice makes sense (e.g. buying a Curse) is the controller's job.
 - **Implicit phases*:** `play_turn` calls the action, buy and cleanup phases in order, with no phase variable.
 - **Fixed player order*:** the list never changes during a game, and the turn counter modulo the list length gives the current player, so who started stays known for the tie-break.
 

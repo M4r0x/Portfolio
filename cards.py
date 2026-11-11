@@ -1,4 +1,5 @@
 from enum import Enum, auto
+
 from attrs import field, frozen
 
 

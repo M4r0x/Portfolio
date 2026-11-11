@@ -15,12 +15,12 @@ class CardNotInHand(RuntimeError):
 
 @define(eq=False)
 class PlayerState:
-    _hand: list[Card] = field(factory=list, converter=list)
-    _draw_pile: list[Card] = field(factory=list, converter=list)
+    _hand: list[Card] = field(factory=list[Card], converter=list)
+    _draw_pile: list[Card] = field(factory=list[Card], converter=list)
     _discard_pile: list[Card] = field(
         factory=lambda: list(DEFAULT_DECK), converter=list
     )
-    _play_area: list[Card] = field(factory=list, converter=list)
+    _play_area: list[Card] = field(factory=list[Card], converter=list)
     _buys: int = field(default=1, init=False, validator=validators.ge(0))
     _actions: int = field(default=1, init=False, validator=validators.ge(0))
     _coins: int = field(default=0, init=False, validator=validators.ge(0))

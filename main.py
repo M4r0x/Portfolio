@@ -1,7 +1,7 @@
 import random
 from collections.abc import Callable
 
-from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card
+from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card, CardType
 from players import Player, PlayerState
 
 
@@ -119,21 +119,39 @@ class Game:
         self.cleanup_phase(player)
 
     def action_phase(self, player: Player) -> None:
-        # TODO: give controller list of valid choices with skip? unsure
-
-        # while the player has actions left and an action card in hand:
-        #   ask the controller which action to play (None ends the phase)
-        #   spend 1 action, move the card from hand to play area, resolve its effect
-        raise NotImplementedError
+        # let the player play action cards until they run out of actions or choose to stop
+        while player.state.actions > 0:
+            action_cards = [
+                card
+                for card in player.state.hand
+                if CardType.ACTION in card.types and player.state.coins >= card.cost
+            ]
+            affordable_cards = [
+                card for card in action_cards if player.state.coins >= card.cost
+            ]
+            chosen_action = player.controller.choose_action(affordable_cards)
+            if chosen_action is None:
+                break
+            self.play_card(player_state=player.state, card=chosen_action)
 
     def buy_phase(self, player: Player) -> None:
-        # TODO: give controller list of valid choices with skip? unsure
+        # first auto play all treasure cards in hand
+        for card in player.state.hand:
+            if CardType.TREASURE in card.types:
+                self.play_card(player_state=player.state, card=card)
 
-        # play all treasures from hand automatically and add up the coins
-        # while the player has buys left:
-        #   ask the controller what to buy (None ends the phase)
-        #   spend 1 buy and the coins, gain the card from the supply
-        raise NotImplementedError
+        # then let the player buy cards until they run out of buys or choose to stop
+        while player.state.buys > 0:
+
+            affordable_cards = [
+                card
+                for card in self._supply
+                if player.state.coins >= card.cost and self._pile_count(card) > 0
+            ]
+            chosen_buy = player.controller.choose_buy(affordable_cards)
+            if chosen_buy is None:
+                break
+            self.buy_card(player_state=player.state, card=chosen_buy)
 
     def cleanup_phase(self, player: Player) -> None:
         player.state.cleanup(self._rng)
