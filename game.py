@@ -118,6 +118,7 @@ class Game:
             if is_already_prepared:
                 continue
             self.launch_cleanup_phase(player)
+            
 
         # the end condition is only checked between turns, as in the rules
         while not self.is_game_over():

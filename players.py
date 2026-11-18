@@ -42,7 +42,8 @@ class PlayerState:
     def gain(self, card: Card) -> None:
         self._discard_pile.append(card)
 
-    def play(self, card: Card, rng: random.Random) -> None:
+    def play(self, card: Card, rng: random.Random) -> list[Card]:
+        """ returns the cards drawn from playing the card, if any """
         if card not in self.hand:
             raise CardNotInHand(
                 f"tried moving {card.name} to play area {self.play_area} even though its not in the players hand {self._hand}"
@@ -63,7 +64,7 @@ class PlayerState:
         self._buys += card.buys
         self._coins += card.coins
         self._hand.remove(card)
-        self.draw(amount=card.draw, rng=rng)
+        cards_drawn: list[Card] = self.draw(amount=card.draw, rng=rng)
         self._play_area.append(card)
 
         # Merchant: +1 coin per Merchant in play on the first Silver of the turn
@@ -72,6 +73,7 @@ class PlayerState:
             silver_played = self.play_area.count(SILVER)
             if silver_played == 1:
                 self._coins += merchants_played
+        return cards_drawn
 
     @property
     def play_area(self) -> tuple[Card, ...]:
@@ -128,18 +130,23 @@ class PlayerState:
         self._buys -= 1
         self._coins -= cost
 
-    def draw(self, amount: int, rng: random.Random) -> None:
+    def draw(self, amount: int, rng: random.Random) -> list[Card]:
+        cards_drawn: list[Card] = []
         for _ in range(amount):
             if len(self._draw_pile) <= 0:
                 self._draw_pile.extend(self._discard_pile)
                 rng.shuffle(self._draw_pile)
                 self._discard_pile.clear()
 
+            # if the draw pile is still empty after shuffling the discard pile, we can't draw any more cards
             if len(self._draw_pile) == 0:
-                return
-            self._hand.append(self._draw_pile.pop())
+                break
+            cards_drawn.append(self._draw_pile.pop())
+        self._hand.extend(cards_drawn)
+        return cards_drawn
 
-    def cleanup(self, rng: random.Random):
+    def cleanup(self, rng: random.Random) -> list[Card]:
+        """ returns the cards drawn for the next turn """
         # reset turn counters
         self._actions = 1
         self._buys = 1
@@ -150,7 +157,7 @@ class PlayerState:
         self._discard_pile.extend(self._hand)
         self._hand.clear()
         # draw new cards in advance for following turn (relevant for MOAT for example)
-        self.draw(5, rng)
+        return self.draw(5, rng)
 
 
 class Player:
