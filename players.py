@@ -101,23 +101,33 @@ class PlayerState:
     @property
     def coins(self) -> int:
         return self._coins
+    
+    @property
+    def draw_pile(self) -> tuple[Card, ...]:
+        return tuple(self._draw_pile)
 
     @property
-    def deck(self) -> tuple[Card, ...]:
-        return tuple(
-            self._hand + self._draw_pile + self._discard_pile + self._play_area
-        )
+    def discard_pile(self) -> tuple[Card, ...]:
+        return tuple(self._discard_pile)
 
+    @property
+    def deck(self) -> dict[Card, int]:
+        # might want to optimize this in the future for performance and store it permanently instead of calculating it every time
+        deck : dict[Card, int] = {}
+        for card in self._hand + self._draw_pile + self._discard_pile + self._play_area:
+            deck[card] = deck.get(card, 0) + 1
+        return deck
+    
     @property
     def victory_points(self) -> int:
         victory_points = 0
         gardens: int = 0
         deck = self.deck
-        for card in deck:
+        for card in deck.keys():
             if card == GARDENS:
-                gardens += 1
+                gardens += deck[card]
             else:
-                victory_points += card.victory_points
+                victory_points += deck[card] * card.victory_points
         # gardens are worth 1 victory_points for each 10 cards (rounded down)
         victory_points += gardens * (len(deck) // 10)
         return victory_points

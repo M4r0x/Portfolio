@@ -4,6 +4,7 @@ from collections.abc import Callable
 from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card, CardType
 from game_display import GameDisplay
 from players import Player, PlayerState
+from controllers import DecisionContext, PublicPlayerView, PrivatePlayerView
 
 
 class TurnLimitReached(RuntimeError): ...
@@ -77,10 +78,7 @@ class Game:
         # check for negative pile counts
         for card, count in supply.items():
             if count < 0:
-                raise ValueError(
-                    f"negative pile count for {card.name}: {count})"
-                )
-        
+                raise ValueError(f"negative pile count for {card.name}: {count})")
 
     @property
     def seed(self) -> int:
@@ -97,7 +95,6 @@ class Game:
             if MOAT not in player.state.hand:
                 self.gain_card(player_state=player.state, card=CURSE)
 
-
     def _get_other_players(self, state: PlayerState) -> tuple[Player, ...]:
         """All other players in turn order, starting with the one to the left."""
         states = [player.state for player in self._players]
@@ -110,6 +107,34 @@ class Game:
             raise PileNotFound(f"{card.name} is not in the supply ({names})")
         return self._supply[card]
 
+    def _create_choice_context(self, me: Player) -> DecisionContext:
+        player_views: set[PublicPlayerView] = set()
+        for player in self._players:
+            player_views.add(PublicPlayerView(
+                name=player.name,
+                deck=frozendict(player.state.deck),  # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+                play_area=frozenset(player.state.play_area),
+                victory_points=player.state.victory_points,
+            ))
+
+        private_view = PrivatePlayerView(
+            name=me.name,
+            hand=frozenset(me.state.hand),
+            draw_pile=frozenset(me.state.draw_pile),
+            discard_pile=frozenset(me.state.discard_pile),
+            actions=me.state.actions,
+            buys=me.state.buys,
+            coins=me.state.coins,
+        )
+
+        return DecisionContext(
+            name=me.name,
+            supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+            turn=self._turn,
+            player_views=frozenset(player_views),
+            private_view=private_view,
+        )
+
     def run(self, max_player_turns: int = 200) -> list[Player]:
         # runs one full game and returns the winner(s), multiple players on a shared win
         # tests can skip this and call a single phase with prepared players
@@ -118,7 +143,6 @@ class Game:
             if is_already_prepared:
                 continue
             self.launch_cleanup_phase(player)
-            
 
         # the end condition is only checked between turns, as in the rules
         while not self.is_game_over():
@@ -148,7 +172,8 @@ class Game:
                 if CardType.ACTION in card.types and player.state.coins >= card.cost:
                     actionable_cards.append(card)
 
-            chosen_action = player.controller.choose_action(actionable_cards)
+            context = self._create_choice_context(player)
+            chosen_action = player.controller.choose_action(context, actionable_cards)
             if chosen_action is None:
                 break
 
@@ -170,7 +195,8 @@ class Game:
                 if player.state.coins >= card.cost:
                     buyable_cards.append(card)
 
-            chosen_buy = player.controller.choose_buy(buyable_cards)
+            context = self._create_choice_context(player)
+            chosen_buy = player.controller.choose_buy(context, buyable_cards)
             if chosen_buy is None:
                 break
 
