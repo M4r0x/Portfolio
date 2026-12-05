@@ -2,7 +2,7 @@ import random
 from collections.abc import Callable
 
 from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card, CardType
-from game_display import GameDisplay
+from game_display import GameLogger
 from players import Player, PlayerState
 from controllers import DecisionContext, PublicPlayerView, PrivatePlayerView
 
@@ -27,7 +27,7 @@ class Game:
         treasury: dict[Card, int],
         victory_cards: dict[Card, int],
         curses: dict[Card, int],
-        display: GameDisplay | None = None,
+        logger: GameLogger | None = None,
     ):
         self._effects: dict[Card, Callable[[PlayerState], None]] = {
             COUNCIL_ROOM: self._evoke_council_room,
@@ -42,10 +42,10 @@ class Game:
         self._rng = random.Random(seed)
         self._seed = seed
         self._turn: int = 0
-        if display is None:
-            self._display = GameDisplay()
+        if logger is None:
+            self._logger = GameLogger()
         else:
-            self._display = display
+            self._logger = logger
 
         self._check_state_validity()
 
@@ -78,7 +78,14 @@ class Game:
         # check for negative pile counts
         for card, count in supply.items():
             if count < 0:
-                raise ValueError(f"negative pile count for {card.name}: {count})")
+                raise ValueError(
+                    f"negative pile count for {card.name}: {count})"
+                )
+
+        player_names = set(player.name for player in self._players)
+        if len(player_names) != len(self._players):
+            raise ValueError("players must not share a name")
+        
 
     @property
     def seed(self) -> int:
@@ -158,6 +165,9 @@ class Game:
 
     def play_turn(self, player: Player) -> None:
         player.state.turn_increment()
+
+        self._logger.turn_started(player)
+
         self.launch_action_phase(player)
         self.launch_buy_phase(player)
         self.launch_cleanup_phase(player)
@@ -176,13 +186,13 @@ class Game:
             if chosen_action is None:
                 break
 
-            self.play_card(player_state=player.state, card=chosen_action)
+            self.play_card(player, card=chosen_action)
 
     def launch_buy_phase(self, player: Player) -> None:
         # first auto play all treasure cards in hand
         for card in player.state.hand:
             if CardType.TREASURE in card.types:
-                self.play_card(player_state=player.state, card=card)
+                self.play_card(player, card=card)
 
         # then let the player buy cards until they run out of buys or choose to stop
         while player.state.buys > 0:
@@ -199,7 +209,7 @@ class Game:
             if chosen_buy is None:
                 break
 
-            self.buy_card(player_state=player.state, card=chosen_buy)
+            self.buy_card(player, card=chosen_buy)
 
     def launch_cleanup_phase(self, player: Player) -> None:
         player.state.cleanup(self._rng)
@@ -241,21 +251,24 @@ class Game:
                 winners.append(player)
         return winners
 
-    def play_card(self, player_state: PlayerState, card: Card) -> None:
-        player_state.play(card=card, rng=self._rng)
+    def play_card(self, player: Player, card: Card) -> None:
+        cards_drawn = player.state.play(card=card, rng=self._rng)
         if (effect := self._effects.get(card)) is not None:
-            effect(player_state)
+            effect(player.state)
+        self._logger.card_played(player, card, cards_drawn)
 
-    def gain_card(self, player_state: PlayerState, card: Card) -> None:
+    def gain_card(self, player: Player, card: Card) -> None:
         if self._get_pile_count(card) <= 0:
             return
-        player_state.gain(card)
+        player.state.gain(card)
         self._supply[card] -= 1
+        self._logger.card_gained(player, card)
 
-    def buy_card(self, player_state: PlayerState, card: Card) -> None:
+    def buy_card(self, player: Player, card: Card) -> None:
         if self._get_pile_count(card) <= 0:
             raise PileEmpty(
                 f"tried buying {card.name} from empty pile - supply count: {self._supply[card]}"
             )
-        player_state.pay(card.cost)
-        self.gain_card(player_state, card)
+        player.state.pay(card.cost)
+        self._logger.card_bought(player, card)
+        self.gain_card(player, card)
