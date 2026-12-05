@@ -9,7 +9,6 @@ type Choice = Card | None  # None = skip/end phase
 
 @frozen
 class PublicPlayerView:
-    name: str
     deck: frozendict[Card, int]
     play_area: frozenset[Card]
     victory_points: int
@@ -17,9 +16,9 @@ class PublicPlayerView:
 @frozen
 class PrivatePlayerView:
     name: str
-    hand: frozenset[Card]
-    draw_pile: frozenset[Card]
-    discard_pile: frozenset[Card]
+    hand: tuple[Card, ...]
+    draw_pile: tuple[Card, ...]
+    discard_pile: tuple[Card, ...]
     actions: int
     buys: int
     coins: int
@@ -29,7 +28,7 @@ class DecisionContext:
     name: str
     supply: frozendict[Card, int]
     turn: int
-    player_views: frozenset[PublicPlayerView]
+    player_views: frozendict[str, PublicPlayerView]
     private_view: PrivatePlayerView
     
 
@@ -37,10 +36,10 @@ class DecisionContext:
 class Controller(ABC):
     @abstractmethod
     def choose_action(
-        self, context: DecisionContext, options: list[Card]
+        self, context: DecisionContext, options: tuple[Card, ...]
     ) -> Choice: ...
     @abstractmethod
-    def choose_buy(self, context: DecisionContext, options: list[Card]) -> Choice: ...
+    def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice: ...
 
 
 class HumanController(Controller):
@@ -48,26 +47,40 @@ class HumanController(Controller):
     def __init__(self):
         pass
 
-    def choose_action(self, context: DecisionContext, options: list[Card]) -> Choice:
-        print("choose an action card to play:")
+    def choose_action(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
+        print(f"Human {context.name} choose an action card to play with hand: {", ".join(card.name for card in context.private_view.hand)})")
+        if not options:
+            print("no action cards available to play")
+            return None        
+        
+        print(f"available actions: {context.private_view.actions}")
         for i, card in enumerate(options):
             print(f"{i}: {card.name}")
             print("or type either 'skip' or '' to skip the action phase")
-
+        
         while True:
+            
             choice = input("your choice: ")
             if choice == "skip" or choice == "":
                 return None
             try:
                 index = int(choice)
                 if 0 <= index < len(options):
+                    print(f"you chose to play {options[index].name}")
                     return options[index]
             except ValueError:
                 pass
             print("invalid choice, try again")
 
-    def choose_buy(self, context: DecisionContext, options: list[Card]) -> Choice:
-        print("choose a card to buy:")
+    def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
+        print(f"Human {context.name} choose a card to buy and add to deck. current deck: {", ".join(f'{count}* {item.name}' for item, count in context.player_views[context.name].deck.items())}")
+        if not options:
+            print("no cards available to buy")
+            return None
+        print(f"available buys: {context.private_view.buys}")
+        print(f"available coins: {context.private_view.coins}")
+        
+        
         for i, card in enumerate(options):
             print(f"{i}: {card.name} (cost: {card.cost})")
         print("or type either 'skip' or '' to skip the buy phase")
@@ -78,6 +91,7 @@ class HumanController(Controller):
             try:
                 index = int(choice)
                 if 0 <= index < len(options):
+                    print(f"you chose to buy {options[index].name}")
                     return options[index]
             except ValueError:
                 pass
@@ -85,8 +99,8 @@ class HumanController(Controller):
 
 
 class AIController(Controller):
-    def choose_action(self, context: DecisionContext, options: list[Card]) -> Choice:
+    def choose_action(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
         raise NotImplementedError
 
-    def choose_buy(self, context: DecisionContext, options: list[Card]) -> Choice:
+    def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
         raise NotImplementedError

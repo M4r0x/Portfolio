@@ -108,20 +108,19 @@ class Game:
         return self._supply[card]
 
     def _create_choice_context(self, me: Player) -> DecisionContext:
-        player_views: set[PublicPlayerView] = set()
+        player_views: dict[str, PublicPlayerView] = {}
         for player in self._players:
-            player_views.add(PublicPlayerView(
-                name=player.name,
+            player_views[player.name] = PublicPlayerView(
                 deck=frozendict(player.state.deck),  # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
                 play_area=frozenset(player.state.play_area),
                 victory_points=player.state.victory_points,
-            ))
+            )
 
         private_view = PrivatePlayerView(
             name=me.name,
-            hand=frozenset(me.state.hand),
-            draw_pile=frozenset(me.state.draw_pile),
-            discard_pile=frozenset(me.state.discard_pile),
+            hand=me.state.hand,
+            draw_pile=me.state.draw_pile,
+            discard_pile=me.state.discard_pile,
             actions=me.state.actions,
             buys=me.state.buys,
             coins=me.state.coins,
@@ -131,7 +130,7 @@ class Game:
             name=me.name,
             supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
             turn=self._turn,
-            player_views=frozenset(player_views),
+            player_views=frozendict(player_views), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
             private_view=private_view,
         )
 
@@ -173,7 +172,7 @@ class Game:
                     actionable_cards.append(card)
 
             context = self._create_choice_context(player)
-            chosen_action = player.controller.choose_action(context, actionable_cards)
+            chosen_action = player.controller.choose_action(context, tuple(actionable_cards))
             if chosen_action is None:
                 break
 
@@ -196,7 +195,7 @@ class Game:
                     buyable_cards.append(card)
 
             context = self._create_choice_context(player)
-            chosen_buy = player.controller.choose_buy(context, buyable_cards)
+            chosen_buy = player.controller.choose_buy(context, tuple(buyable_cards))
             if chosen_buy is None:
                 break
 
