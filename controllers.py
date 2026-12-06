@@ -156,14 +156,12 @@ class BigMoneyController(Controller):
             if card == GOLD: 
                 return self._safe_prio_buy(options, SILVER)
             return None
-        return options[options.index(card)]
+        return card
 
     def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
         current_coins = context.private_view.coins
-        silver_count = context.player_views[context.name].deck.get(SILVER, 0)
-        gold_count = context.player_views[context.name].deck.get(GOLD, 0)
         match current_coins:
-            case c if c >= 8 and (gold_count > 0 or silver_count > 4):
+            case c if c >= 8:
                 return self._safe_prio_buy(options, PROVINCE)
             case c if c >= 6:
                 return self._safe_prio_buy(options, GOLD)
