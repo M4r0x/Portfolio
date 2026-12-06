@@ -48,15 +48,15 @@ class HumanController(Controller):
         pass
 
     def choose_action(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
-        print(f"Human {context.name} choose an action card to play with hand: {", ".join(card.name for card in context.private_view.hand)})")
+        print(f"Human ({context.name}) choose an action card to play with hand: {", ".join(card.name for card in context.private_view.hand)})")
         if not options:
             print("no action cards available to play")
-            return None        
+            return None
         
         print(f"available actions: {context.private_view.actions}")
         for i, card in enumerate(options):
             print(f"{i}: {card.name}")
-            print("or type either 'skip' or '' to skip the action phase")
+        print("or type either 'skip' or '' to skip the action phase")
         
         while True:
             
@@ -73,7 +73,7 @@ class HumanController(Controller):
             print("invalid choice, try again")
 
     def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
-        print(f"Human {context.name} choose a card to buy and add to deck. current deck: {", ".join(f'{count}* {item.name}' for item, count in context.player_views[context.name].deck.items())}")
+        print(f"Human ({context.name}) choose a card to buy and add to deck. hand: {", ".join(card.name for card in context.private_view.hand)}, current deck: {", ".join(f'{count}* {item.name}' for item, count in context.player_views[context.name].deck.items())}")
         if not options:
             print("no cards available to buy")
             return None

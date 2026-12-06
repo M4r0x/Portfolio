@@ -88,5 +88,8 @@ if __name__ == "__main__":
         display=ConsoleDisplay(),
     )
 
-    winners: list[Player] = game.run()
-    print(f"the winners are: {winners}")
+    winners: tuple[Player, ...] = game.run()
+    if len(winners) == 1:
+        print(f"the winner is: {winners[0].name}")
+    else:
+        print(f"the winners are: {", ".join(winner.name for winner in winners)}")

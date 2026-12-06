@@ -42,7 +42,7 @@ class PlayerState:
     def gain(self, card: Card) -> None:
         self._discard_pile.append(card)
 
-    def play(self, card: Card, rng: random.Random) -> list[Card]:
+    def play(self, card: Card, rng: random.Random) -> tuple[Card, ...]:
         """ returns the cards drawn from playing the card, if any """
         if card not in self.hand:
             raise CardNotInHand(
@@ -73,7 +73,7 @@ class PlayerState:
             silver_played = self.play_area.count(SILVER)
             if silver_played == 1:
                 self._coins += merchants_played
-        return cards_drawn
+        return tuple(cards_drawn)
 
     @property
     def play_area(self) -> tuple[Card, ...]:

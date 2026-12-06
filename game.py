@@ -2,7 +2,7 @@ import random
 from collections.abc import Callable
 
 from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card, CardType
-from game_display import GameLogger
+from game_display import GameDisplay
 from players import Player, PlayerState
 from controllers import DecisionContext, PublicPlayerView, PrivatePlayerView
 
@@ -27,7 +27,7 @@ class Game:
         treasury: dict[Card, int],
         victory_cards: dict[Card, int],
         curses: dict[Card, int],
-        logger: GameLogger | None = None,
+        display: GameDisplay | None = None,
     ):
         self._effects: dict[Card, Callable[[PlayerState], None]] = {
             COUNCIL_ROOM: self._evoke_council_room,
@@ -42,10 +42,10 @@ class Game:
         self._rng = random.Random(seed)
         self._seed = seed
         self._turn: int = 0
-        if logger is None:
-            self._logger = GameLogger()
+        if display is None:
+            self._display = GameDisplay()
         else:
-            self._logger = logger
+            self._display = display
 
         self._check_state_validity()
 
@@ -100,7 +100,7 @@ class Game:
         for player in self._get_other_players(state):
             # might want to move this logic into the player class in the future
             if MOAT not in player.state.hand:
-                self.gain_card(player_state=player.state, card=CURSE)
+                self.gain_card(player=player, card=CURSE)
 
     def _get_other_players(self, state: PlayerState) -> tuple[Player, ...]:
         """All other players in turn order, starting with the one to the left."""
@@ -141,7 +141,7 @@ class Game:
             private_view=private_view,
         )
 
-    def run(self, max_player_turns: int = 200) -> list[Player]:
+    def run(self, max_player_turns: int = 200) -> tuple[Player, ...]:
         # runs one full game and returns the winner(s), multiple players on a shared win
         # tests can skip this and call a single phase with prepared players
         for player in self._players:
@@ -161,13 +161,10 @@ class Game:
             self.play_turn(current_player)
             self._turn += 1
 
-        return self.determine_winners()
+        return tuple(self.determine_winners())
 
     def play_turn(self, player: Player) -> None:
         player.state.turn_increment()
-
-        self._logger.turn_started(player)
-
         self.launch_action_phase(player)
         self.launch_buy_phase(player)
         self.launch_cleanup_phase(player)
@@ -178,7 +175,7 @@ class Game:
 
             actionable_cards: list[Card] = []
             for card in player.state.hand:
-                if CardType.ACTION in card.types and player.state.coins >= card.cost:
+                if CardType.ACTION in card.types:
                     actionable_cards.append(card)
 
             context = self._create_choice_context(player)
@@ -252,17 +249,17 @@ class Game:
         return winners
 
     def play_card(self, player: Player, card: Card) -> None:
-        cards_drawn = player.state.play(card=card, rng=self._rng)
+        cards_drawn : tuple[Card, ...] = player.state.play(card=card, rng=self._rng)
         if (effect := self._effects.get(card)) is not None:
             effect(player.state)
-        self._logger.card_played(player, card, cards_drawn)
+        self._display.card_played(player, card, cards_drawn)
 
     def gain_card(self, player: Player, card: Card) -> None:
         if self._get_pile_count(card) <= 0:
             return
         player.state.gain(card)
         self._supply[card] -= 1
-        self._logger.card_gained(player, card)
+        self._display.card_gained(player, card)
 
     def buy_card(self, player: Player, card: Card) -> None:
         if self._get_pile_count(card) <= 0:
@@ -270,5 +267,5 @@ class Game:
                 f"tried buying {card.name} from empty pile - supply count: {self._supply[card]}"
             )
         player.state.pay(card.cost)
-        self._logger.card_bought(player, card)
+        self._display.card_bought(player=player, card=card)
         self.gain_card(player, card)
