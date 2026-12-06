@@ -1,7 +1,7 @@
 import random
 from collections.abc import Callable
 
-from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card, CardType
+from cards import COUNCIL_ROOM, CURSE, GOLD, SILVER, COPPER, MOAT, PROVINCE, WITCH, Card, CardType
 from game_display import GameDisplay, GameView
 from players import Player, PlayerState
 from controllers import DecisionContext, PublicPlayerView, PrivatePlayerView
@@ -16,6 +16,8 @@ class PileEmpty(RuntimeError): ...
 class PileNotFound(RuntimeError): ...
 
 
+
+
 class Game:
     # needs to be able to be instantiated with 2 preconfigured players
     # to be able to easily create unit test for stuff like moat vs witch
@@ -24,9 +26,9 @@ class Game:
         seed: int,
         players: tuple[Player, ...],
         kingdom: dict[Card, int],
-        treasury: dict[Card, int],
         victory_cards: dict[Card, int],
-        curses: dict[Card, int],
+        curses: dict[Card, int] = {CURSE: 30},
+        treasury: dict[Card, int] = {COPPER: 60, SILVER: 40, GOLD: 30},
         display: GameDisplay | None = None,
     ):
         self._effects: dict[Card, Callable[[PlayerState], None]] = {

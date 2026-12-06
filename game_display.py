@@ -3,7 +3,7 @@ from typing import TextIO, override
 
 from attrs import field, frozen
 
-from cards import SILVER, MERCHANT, WITCH, Card
+from cards import SILVER, MERCHANT, WITCH, Card, CardType
 from players import Player
 
 RED = "\033[31m"
@@ -52,7 +52,10 @@ class ConsoleDisplay(GameDisplay):
     def card_played(
         self, player: Player, card: Card, cards_drawn: tuple[Card, ...]
     ) -> None:
-        self._write(f"{BOLD}{player.name}{RESET} played {YELLOW}{card.name}{RESET}")
+        if CardType.TREASURE in card.types:
+            self._write(f"{YELLOW}{card.name}{RESET} was auto played for {BOLD}{player.name}{RESET} ")
+        else:
+            self._write(f"{BOLD}{player.name}{RESET} played {YELLOW}{card.name}{RESET}")
         if card.actions > 0:
             self._write(f"    {GREEN}+{card.actions} actions{RESET}")
         if card.buys > 0:

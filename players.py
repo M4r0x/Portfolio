@@ -28,16 +28,17 @@ class CardNotInHand(RuntimeError):
 
 @define(eq=False)
 class PlayerState:
-    _hand: list[Card] = field(factory=list[Card], converter=list)
-    _draw_pile: list[Card] = field(factory=list[Card], converter=list)
+    """Default PlayerState has DEFAULT_DECK in discard_pile, unless overwritten"""
+    _hand: list[Card] = field(factory=list[Card], converter=list, alias="hand")
+    _draw_pile: list[Card] = field(factory=list[Card], converter=list, alias="draw_pile")
     _discard_pile: list[Card] = field(
-        factory=lambda: list(DEFAULT_DECK), converter=list
+        factory=lambda: list(DEFAULT_DECK), converter=list, alias="discard_pile"
     )
-    _play_area: list[Card] = field(factory=list[Card], converter=list)
-    _buys: int = field(default=1, init=False, validator=validators.ge(0))
-    _actions: int = field(default=1, init=False, validator=validators.ge(0))
-    _coins: int = field(default=0, init=False, validator=validators.ge(0))
-    _turn: int = field(default=0, init=False)
+    _play_area: list[Card] = field(factory=list[Card], converter=list, alias="play_area")
+    _buys: int = field(default=1, validator=validators.ge(0), alias="buys")
+    _actions: int = field(default=1, validator=validators.ge(0), alias="actions")
+    _coins: int = field(default=0, validator=validators.ge(0), alias="coins")
+    _turn: int = field(default=0, validator=validators.ge(0), alias="turn")
 
     def gain(self, card: Card) -> None:
         self._discard_pile.append(card)
@@ -129,7 +130,8 @@ class PlayerState:
             else:
                 victory_points += deck[card] * card.victory_points
         # gardens are worth 1 victory_points for each 10 cards (rounded down)
-        victory_points += gardens * (len(deck) // 10)
+        total_cards_in_deck = sum(amount for amount in deck.values())
+        victory_points += gardens * (total_cards_in_deck // 10)
         return victory_points
 
     def pay(self, cost: int) -> None:

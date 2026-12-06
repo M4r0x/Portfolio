@@ -3,6 +3,7 @@ import random
 from game import Game
 from game_display import ConsoleDisplay
 from cards import (
+    GARDENS,
     Card,
     COPPER,
     SILVER,
@@ -42,6 +43,7 @@ kingdom_cards: dict[Card, int] = {
     MERCHANT: 10,
     MOAT: 10,
     WITCH: 10,
+    GARDENS: 10,
 }
 
 DEFAULT_NAME_LIST = ["Alice", "Bob", "Charlie", "David", "Eve", "Frank"]
