@@ -2,7 +2,7 @@ import random
 from collections.abc import Callable
 
 from cards import COUNCIL_ROOM, CURSE, MOAT, PROVINCE, WITCH, Card, CardType
-from game_display import GameDisplay
+from game_display import GameDisplay, GameView
 from players import Player, PlayerState
 from controllers import DecisionContext, PublicPlayerView, PrivatePlayerView
 
@@ -144,6 +144,14 @@ class Game:
     def run(self, max_player_turns: int = 200) -> tuple[Player, ...]:
         # runs one full game and returns the winner(s), multiple players on a shared win
         # tests can skip this and call a single phase with prepared players
+        
+        self._display.game_started(GameView(
+            seed=self._seed,
+            turn=self._turn,
+            supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+            players=tuple(self._players),
+        ))
+        
         for player in self._players:
             is_already_prepared = len(player.state.hand) > 0
             if is_already_prepared:
@@ -152,6 +160,15 @@ class Game:
 
         # the end condition is only checked between turns, as in the rules
         while not self.is_game_over():
+            
+            if self._turn % len(self._players) == 0:
+                self._display.show_game_state(GameView(
+                    seed=self._seed,
+                    turn=self._turn,
+                    supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+                    players=tuple(self._players),
+                ))
+            
             if self._turn >= max_player_turns:
                 raise TurnLimitReached(
                     f"no game end after {max_player_turns} player turns"

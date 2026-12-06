@@ -6,6 +6,9 @@ from cards import Card
 
 type Choice = Card | None  # None = skip/end phase
 
+BLUE = "\033[34m"
+RESET = "\033[0m"
+
 
 @frozen
 class PublicPlayerView:
@@ -48,54 +51,53 @@ class HumanController(Controller):
         pass
 
     def choose_action(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
-        print(f"Human ({context.name}) choose an action card to play with hand: {", ".join(card.name for card in context.private_view.hand)})")
+        print(f"{BLUE}Human ({context.name}) choose an action card to play with hand: {", ".join(card.name for card in context.private_view.hand)}){RESET}")
         if not options:
-            print("no action cards available to play")
+            print(f"    {BLUE}no action cards available to play{RESET}")
             return None
         
-        print(f"available actions: {context.private_view.actions}")
+        print(f"    {BLUE}available actions: {context.private_view.actions}{RESET}")
         for i, card in enumerate(options):
-            print(f"{i}: {card.name}")
-        print("or type either 'skip' or '' to skip the action phase")
+            print(f"    {BLUE}{i}: {card.name}{RESET}")
+        print(f"    {BLUE}or type either 'skip' or '' to skip the action phase{RESET}")
         
         while True:
             
-            choice = input("your choice: ")
+            choice = input(f"    {BLUE}your choice: {RESET}")
             if choice == "skip" or choice == "":
                 return None
             try:
                 index = int(choice)
                 if 0 <= index < len(options):
-                    print(f"you chose to play {options[index].name}")
+                    print(f"    {BLUE}you chose to play {options[index].name}{RESET}")
                     return options[index]
             except ValueError:
                 pass
-            print("invalid choice, try again")
+            print(f"    {BLUE}invalid choice, try again{RESET}")
 
     def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
-        print(f"Human ({context.name}) choose a card to buy and add to deck. hand: {", ".join(card.name for card in context.private_view.hand)}, current deck: {", ".join(f'{count}* {item.name}' for item, count in context.player_views[context.name].deck.items())}")
+        print(f"{BLUE}Human ({context.name}) choose a card to buy and add to deck. hand: {", ".join(card.name for card in context.private_view.hand)}, current deck: {", ".join(f'{count}* {item.name}' for item, count in context.player_views[context.name].deck.items())}{RESET}")
         if not options:
-            print("no cards available to buy")
+            print(f"    {BLUE}no cards available to buy{RESET}")
             return None
-        print(f"available buys: {context.private_view.buys}")
-        print(f"available coins: {context.private_view.coins}")
-        
-        
+        print(f"    {BLUE}available buys: {context.private_view.buys}{RESET}")
+        print(f"    {BLUE}available coins: {context.private_view.coins}{RESET}")
+
         for i, card in enumerate(options):
-            print(f"{i}: {card.name} (cost: {card.cost})")
-        print("or type either 'skip' or '' to skip the buy phase")
+            print(f"    {BLUE}{i}: {card.name} (cost: {card.cost}){RESET}")
+        print(f"    {BLUE}or type either 'skip' or '' to skip the buy phase{RESET}")
         while True:
-            choice = input("your choice: ")
+            choice = input(f"    {BLUE}your choice: {RESET}")
             if choice == "skip" or choice == "":
                 return None
             try:
                 index = int(choice)
                 if 0 <= index < len(options):
-                    print(f"you chose to buy {options[index].name}")
+                    print(f"    {BLUE}you chose to buy {options[index].name}{RESET}")
                     return options[index]
             except ValueError:
                 pass
-            print("invalid choice, try again")
+            print(f"    {BLUE}invalid choice, try again{RESET}")
 
 
 class AIController(Controller):

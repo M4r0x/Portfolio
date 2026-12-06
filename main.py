@@ -1,3 +1,5 @@
+import random
+
 from game import Game
 from game_display import ConsoleDisplay
 from cards import (
@@ -44,7 +46,7 @@ kingdom_cards: dict[Card, int] = {
 
 DEFAULT_NAME_LIST = ["Alice", "Bob", "Charlie", "David", "Eve", "Frank"]
 
-seed = 42
+seed : int = random.randint(0, 2**32 - 1)  # generate a random seed for the game
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run a Dominion game")
