@@ -1,7 +1,27 @@
 import random
 from collections.abc import Callable
 
-from cards import COUNCIL_ROOM, CURSE, GOLD, SILVER, COPPER, MOAT, PROVINCE, WITCH, Card, CardType
+from cards import (
+    COUNCIL_ROOM,
+    CURSE,
+    DUCHY,
+    ESTATE,
+    FESTIVAL,
+    GARDENS,
+    GOLD,
+    LABORATORY,
+    MARKET,
+    MERCHANT,
+    SILVER,
+    COPPER,
+    MOAT,
+    PROVINCE,
+    SMITHY,
+    VILLAGE,
+    WITCH,
+    Card,
+    CardType,
+)
 from game_display import GameDisplay, GameView
 from players import Player, PlayerState
 from controllers import DecisionContext, PublicPlayerView, PrivatePlayerView
@@ -16,8 +36,6 @@ class PileEmpty(RuntimeError): ...
 class PileNotFound(RuntimeError): ...
 
 
-
-
 class Game:
     # needs to be able to be instantiated with 2 preconfigured players
     # to be able to easily create unit test for stuff like moat vs witch
@@ -25,22 +43,27 @@ class Game:
         self,
         seed: int,
         players: tuple[Player, ...],
-        kingdom: dict[Card, int],
-        victory_cards: dict[Card, int],
-        curses: dict[Card, int] = {CURSE: 30},
-        treasury: dict[Card, int] = {COPPER: 60, SILVER: 40, GOLD: 30},
+        kingdom: dict[Card, int] | None = None,
+        victory_cards: dict[Card, int] | None = None,
+        curses: dict[Card, int] | None = None,
+        treasury: dict[Card, int] | None = None,
         display: GameDisplay | None = None,
     ):
         self._effects: dict[Card, Callable[[PlayerState], None]] = {
             COUNCIL_ROOM: self._evoke_council_room,
             WITCH: self._evoke_witch,
         }
-        self._victory_cards = victory_cards
-        self._treasury = treasury
-        self._kingdom = kingdom
-        self._curses = curses
-        self._supply = kingdom | treasury | victory_cards | curses
+
         self._players = players
+        self._victory_cards: dict[Card, int] = {}
+        self._treasury: dict[Card, int] = {}
+        self._curses: dict[Card, int] = {}
+        self._kingdom: dict[Card, int] = {}
+        self._supply: dict[Card, int] = {}
+
+
+        self._setup_default_piles(kingdom, victory_cards, curses, treasury)
+
         self._rng = random.Random(seed)
         self._seed = seed
         self._turn: int = 0
@@ -50,6 +73,56 @@ class Game:
             self._display = display
 
         self._check_state_validity()
+
+    def _setup_default_piles(
+        self,
+        kingdom_cards: dict[Card, int] | None = None,
+        victory_cards: dict[Card, int] | None = None,
+        curse_cards: dict[Card, int] | None = None,
+        treasury_cards: dict[Card, int] | None = None,
+    ) -> None:
+        treasury_default: dict[Card, int] = {}
+        curses_default: dict[Card, int] = {}
+        victory_default: dict[Card, int] = {}
+
+        kingdom_default: dict[Card, int] = {
+            VILLAGE: 10,
+            SMITHY: 10,
+            MARKET: 10,
+            LABORATORY: 10,
+            FESTIVAL: 10,
+            COUNCIL_ROOM: 10,
+            MERCHANT: 10,
+            MOAT: 10,
+            WITCH: 10,
+            GARDENS: 10,
+        }
+        match len(self._players):
+            case 2:
+                victory_default = {PROVINCE: 8, DUCHY: 8, ESTATE: 8}
+                treasury_default = {COPPER: 46, SILVER: 40, GOLD: 30}
+            case 3:
+                victory_default = {PROVINCE: 12, DUCHY: 12, ESTATE: 12}
+                treasury_default = {COPPER: 39, SILVER: 40, GOLD: 30}
+            case 4:
+                victory_default = {PROVINCE: 12, DUCHY: 12, ESTATE: 12}
+                treasury_default = {COPPER: 32, SILVER: 40, GOLD: 30}
+            case 5:
+                victory_default = {PROVINCE: 15, DUCHY: 12, ESTATE: 12}
+                treasury_default = {COPPER: 85, SILVER: 80, GOLD: 60}
+            case 6:
+                victory_default = {PROVINCE: 18, DUCHY: 12, ESTATE: 12}
+                treasury_default = {COPPER: 85, SILVER: 80, GOLD: 60}
+            case _:
+                raise ValueError("Number of players must be between 2 and 6")
+
+        curses_default = {CURSE: len(self._players) * 10 - 10}
+
+        self._victory_cards = victory_cards or victory_default
+        self._treasury = treasury_cards or treasury_default
+        self._curses = curse_cards or curses_default
+        self._kingdom = kingdom_cards or kingdom_default
+        self._supply = self._victory_cards | self._treasury | self._curses | self._kingdom
 
     def _check_state_validity(self):
         if PROVINCE not in self._victory_cards:
@@ -80,18 +153,11 @@ class Game:
         # check for negative pile counts
         for card, count in supply.items():
             if count < 0:
-                raise ValueError(
-                    f"negative pile count for {card.name}: {count})"
-                )
+                raise ValueError(f"negative pile count for {card.name}: {count})")
 
         player_names = set(player.name for player in self._players)
         if len(player_names) != len(self._players):
             raise ValueError("players must not share a name")
-        
-
-    @property
-    def seed(self) -> int:
-        return self._seed
 
     # might want to move these somewhere else in the future, if the game class gets too big
     def _evoke_council_room(self, state: PlayerState) -> None:
@@ -137,23 +203,25 @@ class Game:
 
         return DecisionContext(
             name=me.name,
-            supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+            supply=frozendict(self._supply),  # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
             turn=self._turn,
-            player_views=frozendict(player_views), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+            player_views=frozendict(player_views),  # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
             private_view=private_view,
         )
 
     def run(self, max_player_turns: int = 200) -> tuple[Player, ...]:
         # runs one full game and returns the winner(s), multiple players on a shared win
         # tests can skip this and call a single phase with prepared players
-        
-        self._display.game_started(GameView(
-            seed=self._seed,
-            turn=self._turn,
-            supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
-            players=tuple(self._players),
-        ))
-        
+
+        self._display.game_started(
+            GameView(
+                seed=self._seed,
+                turn=self._turn,
+                supply=frozendict(self._supply),  # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+                players=tuple(self._players),
+            )
+        )
+
         for player in self._players:
             is_already_prepared = len(player.state.hand) > 0
             if is_already_prepared:
@@ -162,15 +230,17 @@ class Game:
 
         # the end condition is only checked between turns, as in the rules
         while not self.is_game_over():
-            
+
             if self._turn % len(self._players) == 0:
-                self._display.show_game_state(GameView(
-                    seed=self._seed,
-                    turn=self._turn,
-                    supply=frozendict(self._supply), # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
-                    players=tuple(self._players),
-                ))
-            
+                self._display.show_game_state(
+                    GameView(
+                        seed=self._seed,
+                        turn=self._turn,
+                        supply=frozendict(self._supply),  # pyright: ignore[reportCallIssue, reportArgumentType, reportGeneralTypeIssues, reportUnknownVariableType]
+                        players=tuple(self._players),
+                    )
+                )
+
             if self._turn >= max_player_turns:
                 raise TurnLimitReached(
                     f"no game end after {max_player_turns} player turns"
@@ -198,7 +268,9 @@ class Game:
                     actionable_cards.append(card)
 
             context = self._create_choice_context(player)
-            chosen_action = player.controller.choose_action(context, tuple(actionable_cards))
+            chosen_action = player.controller.choose_action(
+                context, tuple(actionable_cards)
+            )
             if chosen_action is None:
                 break
 
@@ -268,7 +340,7 @@ class Game:
         return winners
 
     def play_card(self, player: Player, card: Card) -> None:
-        cards_drawn : tuple[Card, ...] = player.state.play(card=card, rng=self._rng)
+        cards_drawn: tuple[Card, ...] = player.state.play(card=card, rng=self._rng)
         if (effect := self._effects.get(card)) is not None:
             effect(player.state)
         self._display.card_played(player, card, cards_drawn)

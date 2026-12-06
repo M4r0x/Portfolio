@@ -71,20 +71,6 @@ def make_player(state: PlayerState | None = None) -> Player:
 def make_game(player1: Player, player2: Player) -> Game:
     return Game(
         players=(player1, player2),
-        kingdom={
-            VILLAGE: 10,
-            SMITHY: 10,
-            MARKET: 10,
-            LABORATORY: 10,
-            FESTIVAL: 10,
-            COUNCIL_ROOM: 10,
-            MERCHANT: 10,
-            MOAT: 10,
-            WITCH: 10,
-            GARDENS: 10,
-        },
-        victory_cards={PROVINCE: 8, DUCHY: 8, ESTATE: 8},
-        display=None,
         seed=SEED,
     )
 
