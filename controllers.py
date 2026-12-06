@@ -3,7 +3,7 @@ import random
 
 from attrs import frozen
 
-from cards import DUCHY, ESTATE, GOLD, PROVINCE, SILVER, Card
+from cards import GOLD, PROVINCE, SILVER, Card
 
 type Choice = Card | None  # None = skip/end phase
 
@@ -137,8 +137,8 @@ class RandomController(Controller):
         return self.rng.choice(options)
 
 
-class BigMoneyOptimizedController(Controller):
-    """taken from 'Big Money Optimized' rule list: https://wiki.dominionstrategy.com/index.php/Money_strategies"""
+class BigMoneyController(Controller):
+    """source: https://wiki.dominionstrategy.com/index.php/Money_strategies"""
 
     def __init__(self):
         pass
@@ -149,8 +149,12 @@ class BigMoneyOptimizedController(Controller):
         # BigMoney never buys action cards, therefore it will never play any
         return None
 
-    def _safe_buy(self, options: tuple[Card, ...], card: Card) -> Choice:
+    def _safe_prio_buy(self, options: tuple[Card, ...], card: Card) -> Choice:
         if card not in options:
+            if card == PROVINCE:
+                return self._safe_prio_buy(options, GOLD)
+            if card == GOLD: 
+                return self._safe_prio_buy(options, SILVER)
             return None
         return options[options.index(card)]
 
@@ -160,20 +164,10 @@ class BigMoneyOptimizedController(Controller):
         gold_count = context.player_views[context.name].deck.get(GOLD, 0)
         match current_coins:
             case c if c >= 8 and (gold_count > 0 or silver_count > 4):
-                return self._safe_buy(options, PROVINCE)
+                return self._safe_prio_buy(options, PROVINCE)
             case c if c >= 6:
-                if context.supply[PROVINCE] <= 4:
-                    return self._safe_buy(options, DUCHY)
-                return self._safe_buy(options, GOLD)
-            case c if c >= 5:
-                if context.supply[PROVINCE] <= 5:
-                    return self._safe_buy(options, DUCHY)
-                return self._safe_buy(options, SILVER)
+                return self._safe_prio_buy(options, GOLD)
             case c if c >= 3:
-                if context.supply[PROVINCE] <= 2:
-                    return self._safe_buy(options, ESTATE)
-                return self._safe_buy(options, SILVER)
-            case c if c >= 2 and context.supply[PROVINCE] <= 3:
-                return self._safe_buy(options, ESTATE)
+                return self._safe_prio_buy(options, SILVER)
             case _:
                 return None

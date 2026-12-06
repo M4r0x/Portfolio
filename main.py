@@ -30,8 +30,9 @@ import argparse
 
 # DEFAULTS:
 
-treasury_cards: dict[Card, int] = {COPPER: 60, SILVER: 40, GOLD: 30}
-curses: dict[Card, int] = {CURSE: 30}
+treasury_cards: dict[Card, int] = {}
+curses: dict[Card, int] = {}
+victory_cards: dict[Card, int] = {}
 
 kingdom_cards: dict[Card, int] = {
     VILLAGE: 10,
@@ -64,15 +65,24 @@ if __name__ == "__main__":
 
     match args.players:
         case 2:
-            victory_cards: dict[Card, int] = {PROVINCE: 8, DUCHY: 8, ESTATE: 8}
-        case 3 | 4:
-            victory_cards: dict[Card, int] = {PROVINCE: 12, DUCHY: 12, ESTATE: 12}
+            victory_cards = {PROVINCE: 8, DUCHY: 8, ESTATE: 8}
+            treasury_cards = {COPPER: 46, SILVER: 40, GOLD: 30}
+        case 3:
+            victory_cards = {PROVINCE: 12, DUCHY: 12, ESTATE: 12}
+            treasury_cards = {COPPER: 39, SILVER: 40, GOLD: 30}
+        case 4:
+            victory_cards = {PROVINCE: 12, DUCHY: 12, ESTATE: 12}
+            treasury_cards = {COPPER: 32, SILVER: 40, GOLD: 30}
         case 5:
-            victory_cards: dict[Card, int] = {PROVINCE: 15, DUCHY: 12, ESTATE: 12}
+            victory_cards = {PROVINCE: 15, DUCHY: 12, ESTATE: 12}
+            treasury_cards = {COPPER: 85, SILVER: 80, GOLD: 60}
         case 6:
-            victory_cards: dict[Card, int] = {PROVINCE: 18, DUCHY: 12, ESTATE: 12}
+            victory_cards = {PROVINCE: 18, DUCHY: 12, ESTATE: 12}
+            treasury_cards = {COPPER: 85, SILVER: 80, GOLD: 60}
         case _:
             raise ValueError("Number of players must be between 2 and 6")
+
+    curses = {CURSE: args.players * 10 - 10}
 
     players: list[Player] = []
 
