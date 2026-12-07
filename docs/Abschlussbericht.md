@@ -32,7 +32,7 @@ Das Projekt liefert eine getestete, deterministische Simulation des Kartenspiels
 | Ziel | Kriterium | Ergebnis | Nachweis |
 |---|---|---|---|
 | 1 | Alle Karten durch Unit-Tests abgedeckt, alle Tests erfolgreich | 17 von 17 Karten abgedeckt, 32 von 32 Tests bestanden | `tests/cards_test.py`, Abschnitt 5 |
-| 2 | ≥ 100 Spiele/s | 364 Spiele/s (BM vs BM), 294 Spiele/s (beste Strategie vs BM) | `data/throughput.csv`, Abschnitt 6 |
+| 2 | ≥ 100 Spiele/s | 365,6 Spiele/s (BM vs BM), 326,5 Spiele/s (beste Strategie vs BM) | `data/throughput.csv`, Abschnitt 6 |
 | 3 | ≥ 55 % Gewinnrate gegen BM in 10.000 Spielen mit Sitzplatzwechsel | 84,1 % (95-%-Konfidenzintervall 83,3–84,8 %) | `data/evaluation_games.csv`, Abschnitt 7 |
 | 4 | Beste Strategie als Regelliste dokumentiert | 6 wirksame Regeln, spielgleich zum gefundenen Genom mit 11 Regeln | `data/best_genome.json`, Abschnitt 8 |
 
@@ -114,32 +114,168 @@ Ist der Nachziehstapel leer, wird der Ablagestapel mit dem Zufallszahlengenerato
 
 ## 4 Architektur
 
+**Modulübersicht.** Pfeile zeigen, welches Modul welches verwendet. `cards.py` wird von fast allen Modulen importiert und ist nicht eingezeichnet. Die beiden Demo-Skripte bauen ihr Spiel selbst aus `Player`, Controller und `ConsoleDisplay` zusammen; das ist nur als Pfeil auf `game.py` eingezeichnet.
+
 ```mermaid
 flowchart LR
-    evolver["evolver.py<br/>run_evolution"] -->|Fitness| tournament["tournament.py<br/>tournament"]
-    evaluation["evaluation.py<br/>evaluate, ablation"] --> tournament
-    demo["demo.py"] --> tournament
-    tournament -->|"2 Spiele je Seed"| game["game.py<br/>Game"]
-    game -->|DecisionContext| controllers["controllers.py<br/>Controller"]
-    controllers -->|"Card oder None"| game
-    game --> players["players.py<br/>PlayerState"]
-    controllers --> genome["genome.py<br/>Genome, BuyRule"]
-    evolver --> rawdata["rawdata.py"] --> data[("data/")]
+    demo["demo.py"]
+    human["human_game_demo.py"]
+    evolver["evolver.py<br/>run_evolution, __main__"]
+    evaluation["evaluation.py<br/>evaluate, ablation,<br/>remove_unreachable"]
+    rawdata["rawdata.py"]
+    data[("data/")]
+    tournament["tournament.py<br/>tournament,<br/>TournamentResults, GameRecord"]
+
+    subgraph kern["Simulationskern"]
+        game["game.py<br/>Game"]
+        players["players.py<br/>Player, PlayerState"]
+        controllers["controllers.py<br/>Controller, DecisionContext"]
+        display["game_display.py<br/>GameDisplay, ConsoleDisplay"]
+        genome["genome.py<br/>Genome, BuyRule"]
+    end
+
+    evolver -->|"Fitness"| tournament
+    evolver -->|"erzeugt, mutiert"| genome
+    evolver -.->|"__main__"| evaluation
+    evolver -.->|"__main__"| rawdata
+    evaluation --> tournament
+    evaluation --> genome
+    demo -->|"read_genome"| rawdata
+    demo --> evaluation
+    demo -->|"BUYABLE_CARDS"| evolver
+    demo --> tournament
+    demo -->|"Einzelspiel"| game
+    human -->|"Spiel mit HumanController"| game
+    tournament -->|"2 Spiele je Seed"| game
+    tournament -->|"erzeugt Player"| players
+    tournament -->|"Controller-Factories"| controllers
+    tournament --> genome
+    rawdata --> tournament
+    rawdata --> genome
+    rawdata <-->|"CSV, JSON"| data
+    game --> players
+    game -->|"DecisionContext"| controllers
+    game -->|"Ereignisse"| display
+    players -->|"Player = PlayerState + Controller"| controllers
+    display --> players
+    controllers -->|"EvolutionaryController"| genome
 ```
 
 | Modul | Verantwortung |
 |---|---|
 | `cards.py` | Karten als unveränderliche Werte (`attrs.frozen`): Typen, Kosten, Münzen, Karten, Käufe, Aktionen, VP |
-| `players.py` | `PlayerState`: Hand, Nachzieh-, Ablagestapel, Spielbereich, Ressourcen; Ziehen, Ausspielen, Bezahlen, Aufräumen, VP-Berechnung |
-| `game.py` | Vorrat, Zugablauf, Kartenwirkungen mit Fremdwirkung (Witch, Council Room), Spielende, Gewinnerermittlung |
-| `controllers.py` | Schnittstelle `Controller` mit `choose_action` und `choose_buy`; `HumanController`, `RandomController`, `BigMoneyController`, `EvolutionaryController` |
-| `game_display.py` | Ereignisausgabe; die Basisklasse gibt nichts aus, `ConsoleDisplay` schreibt auf die Konsole |
+| `players.py` | `PlayerState`: Hand, Nachzieh-, Ablagestapel, Spielbereich, Ressourcen; Ziehen, Ausspielen, Bezahlen, Aufräumen, VP-Berechnung. `Player`: Name, `PlayerState` und Controller eines Spielers |
+| `game.py` | `Game`: Vorrat, Zugablauf, Kartenwirkungen mit Fremdwirkung (Witch, Council Room), Spielende, Gewinnerermittlung |
+| `controllers.py` | Schnittstelle `Controller` mit `choose_action` und `choose_buy`; `HumanController`, `RandomController`, `BigMoneyController`, `EvolutionaryController`; `DecisionContext` mit `PublicPlayerView` und `PrivatePlayerView` |
+| `game_display.py` | Ereignisausgabe; die Basisklasse `GameDisplay` gibt nichts aus, `ConsoleDisplay` schreibt auf die Konsole; `GameView` ist die Momentaufnahme des Spiels für die Anzeige |
 | `genome.py` | `BuyRule` und `Genome` |
 | `tournament.py` | Spielserien mit Sitzplatzwechsel, Kennzahlen (`TournamentResults`), optional jedes Einzelspiel (`GameRecord`) |
 | `evolver.py` | EA-Operatoren und -Schleife; der `__main__`-Block führt den Gesamtlauf aus |
 | `evaluation.py` | Testseeds, Konfidenzintervall, Evaluation, Ablation, Regelbereinigung, Durchsatzmessung |
 | `rawdata.py` | CSV- und JSON-Export nach `data/`, Einlesen des besten Genoms |
-| `demo.py`, `main.py` | Vorführung gegen BM; Konsolenspiel für Menschen |
+| `demo.py`, `human_game_demo.py` | Vorführung gegen BM; Konsolenspiel für Menschen |
+
+**Klassenstruktur.** Gefüllte Raute = Komposition, leere Raute = Aggregation, Dreieck = Vererbung, gestrichelter Pfeil = Abhängigkeit.
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Game {
+        run(max_player_turns) tuple~Player~
+    }
+    class Player {
+        name
+    }
+    class PlayerState {
+        hand, draw_pile, discard_pile, play_area
+        actions, buys, coins, turn
+        deck, victory_points
+        draw(amount, rng)
+        play(card, rng)
+        gain(card)
+        pay(cost)
+        cleanup(rng)
+    }
+    class Controller {
+        <<abstract>>
+        choose_action(context, options) Card | None
+        choose_buy(context, options) Card | None
+    }
+    class HumanController
+    class RandomController {
+        rng
+    }
+    class BigMoneyController
+    class EvolutionaryController
+    class DecisionContext {
+        <<frozen>>
+        name, supply, turn
+    }
+    class PublicPlayerView {
+        <<frozen>>
+        deck, play_area, victory_points
+    }
+    class PrivatePlayerView {
+        <<frozen>>
+        name, hand, draw_pile, discard_pile
+        actions, buys, coins
+    }
+    class Genome {
+        <<frozen>>
+    }
+    class BuyRule {
+        <<frozen>>
+        max_coins, max_copies, max_provinces_left
+    }
+    class Card {
+        <<frozen>>
+        name, cost, coins, draw, buys, actions, victory_points
+    }
+    class CardType {
+        <<enumeration>>
+        ACTION, TREASURE, VICTORY, CURSE, ATTACK, REACTION
+    }
+    class GameDisplay {
+        card_played(player, card, cards_drawn)
+        card_bought(player, card)
+        game_started(view)
+    }
+    class ConsoleDisplay
+    class GameView {
+        <<frozen>>
+        seed, turn, supply
+    }
+
+    Game "1" o-- "2..6" Player : players
+    Game "1" o-- "1" GameDisplay : display
+    Game --> "*" Card : Vorrat
+    Game ..> DecisionContext : erzeugt vor jeder Entscheidung
+    Game ..> Controller : ruft choose_action / choose_buy
+    Game ..> GameView : erzeugt
+
+    Player "1" *-- "1" PlayerState : state
+    Player "1" *-- "1" Controller : controller
+    PlayerState o-- "*" Card : Hand, Stapel, Spielbereich
+
+    Controller <|-- HumanController
+    Controller <|-- RandomController
+    Controller <|-- BigMoneyController
+    Controller <|-- EvolutionaryController
+    Controller ..> DecisionContext : liest
+    EvolutionaryController o-- "1" Genome : genome
+    Genome *-- "*" BuyRule : rules
+    BuyRule --> "1" Card : card
+
+    DecisionContext *-- "2..6" PublicPlayerView : player_views
+    DecisionContext *-- "1" PrivatePlayerView : private_view
+
+    GameDisplay <|-- ConsoleDisplay
+    GameDisplay ..> GameView : stellt dar
+    GameView o-- "2..6" Player : players
+
+    Card --> "1..*" CardType : types
+```
 
 **Entscheidungsschnittstelle.** `Game` erzeugt vor jeder Entscheidung einen unveränderlichen `DecisionContext` (`attrs.frozen`, `frozendict`) mit Vorrat, Zugnummer, der öffentlichen Sicht aller Spieler (Deckzusammensetzung, Spielbereich, VP) und der privaten Sicht des Entscheiders (Hand, Nachzieh- und Ablagestapel, Aktionen, Käufe, Münzen). Ein Controller gibt eine Karte oder `None` zurück und kann den Spielzustand nicht verändern. Die private Sicht enthält die Reihenfolge des eigenen Nachziehstapels; keiner der vorhandenen Controller wertet sie aus.
 
@@ -149,7 +285,7 @@ flowchart LR
 |---|---|---|
 | `HumanController` | Konsoleneingabe | Konsoleneingabe |
 | `RandomController` | zufällig | zufällig |
-| `BigMoneyController` | spielt keine Aktionen | ≥ 8 Münzen Province, 6–7 Gold, 3–5 Silver, sonst nichts |
+| `BigMoneyController` | spielt keine Aktionen | ≥ 8 Münzen Province, 6–7 Gold, 3–5 Silver, sonst nichts; ist der Stapel der gewünschten Karte leer, kauft er die nächstbilligere dieser drei (Province → Gold → Silver) |
 | `EvolutionaryController` | feste Heuristik (Abschnitt 7.1) | Genom (Abschnitt 7.1) |
 
 **Determinismus.**
@@ -170,7 +306,7 @@ flowchart LR
 
 | Test | Fälle | Prüft |
 |---|---:|---|
-| `test_card_play_changes_own_state` | 26 | Für jede Karte nach `PlayerState.play`: Karte im Spielbereich, Handgröße = +Karten, Aktionen, Münzen, Käufe, VP. Punkt- und Fluchkarten müssen `ValueError` auslösen. Parametrisiert über alle 17 Karten, 9 davon doppelt. |
+| `test_card_play_changes_own_state` | 26 | Für jede Karte nach `PlayerState.play`: Karte im Spielbereich, Handgröße = +Karten, Aktionen, Münzen, Käufe, VP (außer Gardens, siehe `test_gardens`). Aktions- und Geldkarten dürfen keinen `ValueError` auslösen; bei Punkt- und Fluchkarten wird ein `ValueError` toleriert, aber nicht verlangt. Parametrisiert über alle 17 Karten, 9 davon doppelt. |
 | `test_merchant_silver_bonus` | 3 | Das erste Silver bringt +1 Münze je Merchant im Spielbereich, weitere Silver nicht. |
 | `test_witch` | 1 | Der Gegner erhält einen Curse; Moat auf seiner Hand verhindert den zweiten. |
 | `test_council_room` | 1 | Der Spieler zieht 4 Karten, der Gegner 1. |
@@ -188,9 +324,9 @@ flowchart LR
 | Witch | ✓ | `test_witch` |
 | Moat | ✓ | `test_witch` (Reaktion) |
 | Council Room | ✓ | `test_council_room` |
-| Gardens | ✓ (ohne VP-Prüfung) | `test_gardens` |
+| Gardens | ✓ | `test_gardens` |
 
-**Ergebnis:** 32 von 32 Tests bestanden (pytest 9.2.0, Python 3.15.0b4). Statische Typprüfung: pyright 1.1.414 im Modus `strict`, 0 Fehler.
+**Ergebnis:** 32 von 32 Tests bestanden (pytest 9.2.0, Python 3.15.2). Statische Typprüfung: pyright 1.1.414 im Modus `strict` (`pyrightconfig.json`), 0 Fehler; pyright ist nicht in `requirements.txt` enthalten und wird separat installiert.
 
 ---
 
@@ -204,12 +340,12 @@ flowchart LR
 
 | Paarung | Spiele | Spiele/s |
 |---|---:|---:|
-| BM vs BM | 1.000 | 364,4 |
-| gefundenes Genom vs BM | 10.000 | 293,5 |
+| BM vs BM | 1.000 | 365,6 |
+| gefundenes Genom vs BM | 10.000 | 326,5 |
 
-Messumgebung: Python 3.15.0b4, Linux x86_64 (glibc 2.39), Intel Xeon @ 2,10 GHz.
+Messumgebung: Python 3.15.2, Windows 11 (Build 26300), Intel Core i5-12400F.
 
-Die langsamere Paarung liegt um den Faktor 2,9 über dem Ziel. Der gesamte Lauf aus Abschnitt 10 spielt 141.000 Spiele in 8 min 54 s, im Mittel über alle Paarungen 264 Spiele/s.
+Die langsamere Paarung liegt um den Faktor 3,3 über dem Ziel. Der gesamte Lauf aus Abschnitt 10 spielt 141.000 Spiele; ein Gesamtlauf auf demselben Rechner dauerte 7 min 43 s, im Mittel über alle Paarungen 305 Spiele/s.
 
 **Plausibilitätsprüfung:** BM gegen BM ergibt exakt 50,0 %. Beide Strategien sind deterministisch und jeder Seed wird mit getauschten Sitzen gespielt; das zweite Spiel ist das Spiegelbild des ersten.
 
@@ -260,7 +396,7 @@ Für nicht negative Punkte entspricht das *a* / (*a* + *b*). Anders als die Gewi
 | zwei Regeln tauschen | ≥ 2 Regeln |
 | eine Regel löschen | ≥ 2 Regeln |
 
-**Startpopulation mit BM-Genom:** Das BM-Genom besteht aus den Regeln Province, Gold, Silver mit maximalen Schwellen und spielt wie der `BigMoneyController`. Aus rein zufälligen Startgenomen fand der EA in früheren Läufen keine gegen BM gewinnende Strategie.
+**Startpopulation mit BM-Genom:** Das BM-Genom besteht aus den Regeln Province, Gold, Silver mit maximalen Schwellen (`max_coins` 16, `max_copies` 12, `max_provinces_left` 8) und spielt bis auf zwei Kantenfälle wie der `BigMoneyController`: Bei ≥ 16 Münzen kauft es nichts, und ab 12 eigenen Kopien kauft es kein weiteres Silver bzw. Gold; BM kauft in beiden Fällen weiter. In den Generationen 0–2 erreicht es auf den Spielen der jeweiligen Generation genau den VP-Anteil 0,5. Aus rein zufälligen Startgenomen fand der EA in früheren Läufen keine gegen BM gewinnende Strategie.
 
 **Ergebnisauswahl:** Das beste Genom der letzten Generation (nach deren Fitness) ist das Ergebnis des Laufs.
 
@@ -419,11 +555,10 @@ Ein VP-Anteil von 0,552 entspricht hier einer Gewinnrate von 84,1 %: Viele Parti
 
 - **Ein EA-Lauf:** Ergebnisse stammen aus einem Lauf mit Startwert 1; die Streuung über mehrere Läufe ist nicht untersucht.
 - **Ein Gegner:** Die Strategie ist auf einfaches BM optimiert und nutzt dessen Lücke (keine Duchies) aus. Gegen andere Gegner ist sie nicht geprüft.
-- **Repräsentation:** Bedingungen nur über eigene Münzen, eigene Kopien und verbleibende Provinzen; keine Sicht auf den Gegner, die Zugnummer oder die Deckzusammensetzung. Die Aktionswahl ist fest vorgegeben.
+- **Repräsentation:** Bedingungen nur über eigene Münzen, eigene Kopien und verbleibende Provinzen; keine Sicht auf den Gegner, die Zugnummer oder die übrige Deckzusammensetzung (nur die Kopienzahl der jeweiligen Karte). Die Aktionswahl ist fest vorgegeben.
 - **Angriffs- und Engine-Strategien:** 27 der 500 Bewertungen (25 Generationen × 20 Genome) betrafen Genome mit Witch-Regel (Generationen 0–3, 8, 9, 19). Keines davon war bestes Genom seiner Generation, keines erreichte die letzte Generation. Ob das an Repräsentation, Fitness oder Suchbudget liegt, ist offen.
 - **Kantenfall:** Bei ≥ 16 Münzen kauft die Strategie nichts (Abschnitt 8.3).
 - **Regelabweichungen:** Gardens-Stapel und Zuglimit (Abschnitt 3.3).
-- **Messumgebung:** Python 3.15.0b4 (Beta-Version).
 
 ### 9.4 Ausblick
 
@@ -449,9 +584,9 @@ pip install -r requirements.txt
 | Zweck | Befehl | Laufzeit (Referenz) | Erwartete Ausgabe |
 |---|---|---|---|
 | Unit-Tests | `python -m pytest` | < 1 s | `32 passed` |
-| Gesamtlauf | `python -u evolver.py \| tee data/evolver_output.txt` | 8 min 54 s | alle Dateien in `data/`; `win rate vs BM: 0.841 (95 % CI 0.833-0.848)` |
+| Gesamtlauf | `python -u evolver.py \| tee data/evolver_output.txt` | 7 min 43 s | alle Dateien in `data/`; `win rate vs BM: 0.841 (95 % CI 0.833-0.848)` |
 | Vorführung | `python demo.py --seed 7` | wenige Sekunden | ein Spiel mit Konsolenausgabe, danach 1.000 Spiele mit Gewinnrate und Spiele/s |
-| Konsolenspiel | `python main.py --seed 42` | – | interaktives Spiel zweier menschlicher Spieler |
+| Konsolenspiel | `python human_game_demo.py --seed 42` | – | interaktives Spiel zweier menschlicher Spieler |
 
 Der Gesamtlauf führt nacheinander aus: EA (50.000 Spiele), Evaluation des gefundenen Genoms (10.000), Bereinigung und Prüfung der Spielgleichheit (10.000), Ablation (70.000 inklusive Referenzlauf), Durchsatzmessung BM vs BM (1.000), Export nach `data/`.
 

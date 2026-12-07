@@ -9,11 +9,11 @@ Abschlussbericht: [`docs/Abschlussbericht.md`](docs/Abschlussbericht.md)
 | Ziel | Kriterium | Ergebnis |
 |---|---|---|
 | 1 | Alle Karten durch Unit-Tests abgedeckt, alle Tests grün | 17 von 17 Karten, 32 von 32 Tests bestanden |
-| 2 | ≥ 100 Spiele/s | 364 Spiele/s (BM vs BM), 294 Spiele/s (beste Strategie vs BM) |
+| 2 | ≥ 100 Spiele/s | 365,6 Spiele/s (BM vs BM), 326,5 Spiele/s (beste Strategie vs BM) |
 | 3 | ≥ 55 % gegen BM in 10.000 Spielen mit Sitzplatzwechsel | 84,1 % (95-%-Konfidenzintervall 83,3–84,8 %) |
 | 4 | Beste Strategie als Regelliste dokumentiert | 6 Regeln, Bericht Abschnitt 8 |
 
-Messumgebung: Python 3.15.0b4, Linux x86_64, Intel Xeon @ 2,10 GHz, ein Prozess.
+Messumgebung: Python 3.15.2, Windows 11, Intel Core i5-12400F, ein Prozess.
 
 ## Voraussetzungen
 
@@ -30,9 +30,9 @@ pip install -r requirements.txt
 | Zweck | Befehl | Laufzeit (Referenz) |
 |---|---|---|
 | Unit-Tests | `python -m pytest` | < 1 s |
-| Gesamtlauf: EA, Evaluation, Regelbereinigung, Ablation, Durchsatz → `data/` | `python -u evolver.py \| tee data/evolver_output.txt` | ca. 9 min |
+| Gesamtlauf: EA, Evaluation, Regelbereinigung, Ablation, Durchsatz → `data/` | `python -u evolver.py \| tee data/evolver_output.txt` | ca. 8 min |
 | Demo: ein Spiel mit Konsolenausgabe, danach 1.000 Spiele ohne Ausgabe | `python demo.py` | ca. 4 s |
-| Konsolenspiel für zwei menschliche Spieler | `python main.py --seed 42` | – |
+| Konsolenspiel für zwei menschliche Spieler | `python human_game_demo.py --seed 42` | – |
 
 Optionen von `demo.py`:
 
@@ -60,7 +60,7 @@ Optionen von `demo.py`:
 | `evaluation.py` | Testseeds, Konfidenzintervall, Evaluation, Ablation, Regelbereinigung, Durchsatzmessung |
 | `rawdata.py` | Schreiben und Lesen der Rohdaten in `data/` |
 | `demo.py` | Vorführung für die Abnahme |
-| `main.py` | Konsolenspiel für menschliche Spieler |
+| `human_game_demo.py` | Konsolenspiel für menschliche Spieler |
 | `tests/cards_test.py` | Unit-Tests der Karten |
 
 ## Rohdaten (`data/`)
