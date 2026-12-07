@@ -3,7 +3,7 @@ from typing import TextIO, override
 
 from attrs import field, frozen
 
-from cards import SILVER, MERCHANT, WITCH, Card, CardType
+from cards import CURSE, SILVER, MERCHANT, Card, CardType
 from players import Player
 
 RED = "\033[31m"
@@ -76,7 +76,7 @@ class ConsoleDisplay(GameDisplay):
 
     @override
     def card_gained(self, player: Player, card: Card) -> None:
-        if card is WITCH:
+        if card is CURSE:
             self._write(f"{BOLD}{player.name}{RESET} {RED}gained{RESET} {YELLOW}{card.name}{RESET}")
         else:
             self._write(f"{BOLD}{player.name}{RESET} {GREEN}gained{RESET} {YELLOW}{card.name}{RESET}")

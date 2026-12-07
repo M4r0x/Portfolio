@@ -191,7 +191,7 @@ class EvolutionaryController(Controller):
                 continue
             if context.private_view.coins >= rule.max_coins:
                 continue
-            if deck.get(rule.card, None) and deck[rule.card] >= rule.max_copies:
+            if deck.get(rule.card, 0) >= rule.max_copies:
                 continue
             if context.supply[PROVINCE] > rule.max_provinces_left:
                 continue

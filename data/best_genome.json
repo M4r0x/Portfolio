@@ -1,0 +1,108 @@
+{
+  "found": [
+    {
+      "card": "PROVINCE",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "DUCHY",
+      "max_coins": 8,
+      "max_copies": 5,
+      "max_provinces_left": 5
+    },
+    {
+      "card": "GARDENS",
+      "max_coins": 7,
+      "max_copies": 8,
+      "max_provinces_left": 2
+    },
+    {
+      "card": "GOLD",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "GARDENS",
+      "max_coins": 7,
+      "max_copies": 8,
+      "max_provinces_left": 2
+    },
+    {
+      "card": "PROVINCE",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "SILVER",
+      "max_coins": 15,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "GOLD",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "GOLD",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "GOLD",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "MOAT",
+      "max_coins": 3,
+      "max_copies": 8,
+      "max_provinces_left": 8
+    }
+  ],
+  "simplified": [
+    {
+      "card": "PROVINCE",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "DUCHY",
+      "max_coins": 8,
+      "max_copies": 5,
+      "max_provinces_left": 5
+    },
+    {
+      "card": "GARDENS",
+      "max_coins": 7,
+      "max_copies": 8,
+      "max_provinces_left": 2
+    },
+    {
+      "card": "GOLD",
+      "max_coins": 16,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "SILVER",
+      "max_coins": 15,
+      "max_copies": 12,
+      "max_provinces_left": 8
+    },
+    {
+      "card": "MOAT",
+      "max_coins": 3,
+      "max_copies": 8,
+      "max_provinces_left": 8
+    }
+  ]
+}

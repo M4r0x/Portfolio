@@ -29,6 +29,16 @@ class TournamentResults(NamedTuple):
         return self.vp_share_sum / self.games
 
 
+class GameRecord(NamedTuple):
+    seed: int
+    first_player: str  # "A" or "B"
+    vp_a: int
+    vp_b: int
+    turns_a: int
+    turns_b: int
+    result: str  # strategy_a's view: "win", "loss", "tie" or "turn_limit" (counted as tie)
+
+
 type ControllerFactory = Callable[[int], Controller]
 
 
@@ -56,8 +66,9 @@ def tournament(
     strategy_a_factory: ControllerFactory,
     strategy_b_factory: ControllerFactory,
     seeds: list[int],
+    records: list[GameRecord] | None = None,
 ) -> TournamentResults:
-    """win means strategy_a won, loss meant strategy b won"""
+    """win means strategy_a won, loss meant strategy b won, records (optional) gets one entry per game"""
     wins: int = 0
     losses: int = 0
     ties: int = 0
@@ -78,14 +89,30 @@ def tournament(
                 result: tuple[Player, ...] = game.run()
                 if len(result) > 1:
                     ties += 1
+                    outcome = "tie"
                 elif player_a in result:
                     wins += 1
+                    outcome = "win"
                 else:
                     losses += 1
+                    outcome = "loss"
             except TurnLimitReached:
                 turn_timer_reached += 1
                 ties += 1
+                outcome = "turn_limit"
             # also counted for turn limit games, the players keep their cards
             vp_share_sum += vp_share(player_a.state.victory_points, player_b.state.victory_points)
+            if records is not None:
+                records.append(
+                    GameRecord(
+                        seed=seed,
+                        first_player="A" if i % 2 == 0 else "B",
+                        vp_a=player_a.state.victory_points,
+                        vp_b=player_b.state.victory_points,
+                        turns_a=player_a.state.turn,
+                        turns_b=player_b.state.turn,
+                        result=outcome,
+                    )
+                )
 
     return TournamentResults(wins, losses, ties, turn_timer_reached, vp_share_sum)

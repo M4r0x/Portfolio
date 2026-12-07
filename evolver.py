@@ -1,4 +1,5 @@
 """
+small draft:
 population = N random genomes
 repeat for G generations:
     fitness  = win rate of each genome against Big Money
@@ -60,10 +61,6 @@ THRESHOLD_LIMITS: dict[str, tuple[int, int]] = {
 type Mutation = Callable[[Genome, random.Random], Genome]
 type ScoredPopulation = list[tuple[Genome, float]]
 
-
-# step 3: random genome + mutation
-
-
 def random_rule(rng: random.Random) -> BuyRule:
     card = rng.choice(BUYABLE_CARDS)
     return BuyRule(
@@ -96,7 +93,7 @@ def _change_threshold(genome: Genome, rng: random.Random) -> Genome:
     name = rng.choice(list(THRESHOLD_LIMITS))
     low, high = THRESHOLD_LIMITS[name]
     new_value = getattr(rules[i], name) + rng.choice((-1, 1))
-    new_value = max(low, min(high, new_value))  # clamp into the limits
+    new_value = max(low, min(high, new_value))
     rules[i] = attrs.evolve(rules[i], **{name: new_value})
     return attrs.evolve(genome, rules=tuple(rules))
 
@@ -131,9 +128,6 @@ def mutate(genome: Genome, rng: random.Random) -> Genome:
     return operator(genome, rng)
 
 
-# step 4: crossover
-
-
 def crossover(parent_a: Genome, parent_b: Genome, rng: random.Random) -> Genome:
     """one-point crossover: front part of parent_a + back part of parent_b"""
     cut_a = rng.randint(1, len(parent_a.rules))  # at least 1: the child is never empty
@@ -142,16 +136,10 @@ def crossover(parent_a: Genome, parent_b: Genome, rng: random.Random) -> Genome:
     return Genome(rules=rules[:MAX_RULES])
 
 
-# step 5: fitness
-
-
 def fitness(genome: Genome, seeds: list[int]) -> float:
     """average VP share against Big Money: unlike the win rate it also separates narrow from heavy losses"""
     result = tournament(make_evolutionary_factory(genome), big_money_controller_factory, seeds)
     return result.vp_share
-
-
-# step 6: the loop
 
 
 def select_parent(scored: ScoredPopulation, rng: random.Random, k: int) -> Genome:
@@ -170,8 +158,12 @@ def run_evolution(
     selection_size: int = 3,
     use_crossover: bool = True,
     seed_genomes: tuple[Genome, ...] = (),
+    history: list[tuple[int, Genome, float]] | None = None,
 ) -> ScoredPopulation:
-    """returns the last generation as (genome, fitness) pairs, best first"""
+    """
+    returns the last generation as (genome, fitness) pairs, best first.
+    history (optional) gets (generation, genome, fitness) for every evaluated genome
+    """
     population = list(seed_genomes)
     while len(population) < population_size:
         population.append(random_genome(rng))
@@ -182,6 +174,8 @@ def run_evolution(
         seeds = [rng.getrandbits(32) for _ in range(seeds_per_generation)]
         scored = [(genome, fitness(genome, seeds)) for genome in population]
         scored.sort(key=lambda pair: pair[1], reverse=True)
+        if history is not None:
+            history.extend((generation, genome, score) for genome, score in scored)
 
         mean = sum(score for _, score in scored) / len(scored)
         print(f"generation {generation}: best {scored[0][1]:.3f}, mean {mean:.3f}")
@@ -203,12 +197,44 @@ def run_evolution(
 
 
 if __name__ == "__main__":
-    from evaluation import ablation, evaluate, make_test_seeds
+    import time
+
+    import rawdata
+    from evaluation import (
+        ablation,
+        evaluate,
+        make_test_seeds,
+        measure_games_per_second,
+        remove_unreachable,
+    )
+    from tournament import GameRecord
 
     # seeded with a Big Money genome: from purely random genomes the EA found no winning strategy
-    final = run_evolution(random.Random(1), seed_genomes=(big_money_genome(),))
+    history: list[tuple[int, Genome, float]] = []
+    final = run_evolution(random.Random(1), seed_genomes=(big_money_genome(),), history=history)
     best_genome, _ = final[0]
     print(best_genome)
     seeds = make_test_seeds(n=5000, seed=999)
-    evaluate(best_genome, seeds)
-    ablation(best_genome, seeds)
+    games: list[GameRecord] = []
+    start = time.perf_counter()
+    evaluate(best_genome, seeds, games)
+    games_per_second = len(games) / (time.perf_counter() - start)
+
+    # without the rules that never fire it has to play exactly the same games
+    simplified = remove_unreachable(best_genome)
+    print(simplified)
+    simplified_games: list[GameRecord] = []
+    simplified_result = evaluate(simplified, seeds, simplified_games)
+    print(f"simplified genome plays identical games: {simplified_games == games}")
+    ablation_results = ablation(simplified, seeds)
+
+    rawdata.write_evolution(history)
+    rawdata.write_genomes(found=best_genome, simplified=simplified)
+    rawdata.write_games(games)
+    rawdata.write_ablation(ablation_results, simplified_result)
+    rawdata.write_throughput(
+        [
+            ("BM vs BM", 1000, measure_games_per_second(seed_count=500)),
+            ("found genome vs BM", len(games), games_per_second),
+        ]
+    )
