@@ -60,10 +60,6 @@ class Game:
         self._curses: dict[Card, int] = {}
         self._kingdom: dict[Card, int] = {}
         self._supply: dict[Card, int] = {}
-
-
-        self._setup_default_piles(kingdom, victory_cards, curses, treasury)
-
         self._rng = random.Random(seed)
         self._seed = seed
         self._turn: int = 0
@@ -71,7 +67,8 @@ class Game:
             self._display = GameDisplay()
         else:
             self._display = display
-
+            
+        self._setup_default_piles(kingdom, victory_cards, curses, treasury)
         self._check_state_validity()
 
     def _setup_default_piles(

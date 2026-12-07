@@ -3,8 +3,8 @@ import random
 
 from attrs import frozen
 
-from cards import GOLD, PROVINCE, SILVER, Card
-
+from cards import GOLD, PROVINCE, SILVER, Card, CardType
+from genome import Genome
 type Choice = Card | None  # None = skip/end phase
 
 BLUE = "\033[34m"
@@ -110,16 +110,6 @@ class HumanController(Controller):
             print(f"    {BLUE}invalid choice, try again{RESET}")
 
 
-class EAController(Controller):
-    def choose_action(
-        self, context: DecisionContext, options: tuple[Card, ...]
-    ) -> Choice:
-        raise NotImplementedError
-
-    def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
-        raise NotImplementedError
-
-
 class RandomController(Controller):
     def __init__(self, rng: random.Random):
         self.rng = rng
@@ -169,3 +159,45 @@ class BigMoneyController(Controller):
                 return self._safe_prio_buy(options, SILVER)
             case _:
                 return None
+
+
+class EvolutionaryController(Controller):
+    
+    def __init__(self, genome: Genome):
+            self._genome = genome
+    
+    def _action_priority(self, card: Card) -> tuple[bool, int, bool, int, int]:
+        """Sort key for choose_action: the higher the tuple, the earlier the card is played."""
+        return (
+            card.actions >= 1,             # 1. non-terminal before terminal
+            card.actions,                  # 2. more +actions first (villages before cantrips)
+            CardType.ATTACK in card.types, # 3. attacks first among equals
+            card.draw,                     # 4. more draw first
+            card.coins,                    # 5. more coins as tiebreaker
+        )
+        
+    def choose_action(
+        self, context: DecisionContext, options: tuple[Card, ...]
+    ) -> Choice:
+        # simple heuristic
+        if not options:
+            return None
+        return max(options, key=self._action_priority)
+
+    def choose_buy(self, context: DecisionContext, options: tuple[Card, ...]) -> Choice:
+        deck = context.player_views[context.name].deck
+        for rule in self._genome.rules:
+            if rule.card not in options:
+                continue
+            if context.private_view.coins >= rule.max_coins:
+                continue
+            if deck.get(rule.card, None) and deck[rule.card] >= rule.max_copies:
+                continue
+            if context.supply[PROVINCE] > rule.max_provinces_left:
+                continue
+            return rule.card
+        return None
+    
+    
+
+        
